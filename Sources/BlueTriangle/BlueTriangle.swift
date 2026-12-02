@@ -1998,9 +1998,11 @@ extension BlueTriangle {
     internal static func updateGroupingTapDetection(_ enabled : Bool) {
         configuration.enableGroupingTapDetection = enabled
         breadcrumbManager?.updateBreadcrumbFeatures()
+#if os(iOS)
         if enabled {
             UIApplication.setUpActionSwizzling()
         }
+#endif
     }
     
     internal static func updateCheckoutTracking(_ enabled: Bool) {

@@ -6,7 +6,9 @@
 //
 
 import Foundation
+#if canImport(UIKit)
 import UIKit
+#endif
 
 public final class AppForceRestartTracker {
 
@@ -52,6 +54,7 @@ extension AppForceRestartTracker {
 extension AppForceRestartTracker {
 
     private func registerLifecycle() {
+#if os(iOS) || os(tvOS)
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(appWillResignActive),
@@ -72,6 +75,7 @@ extension AppForceRestartTracker {
             name: UIApplication.willTerminateNotification,
             object: nil
         )
+#endif
     }
 }
 
