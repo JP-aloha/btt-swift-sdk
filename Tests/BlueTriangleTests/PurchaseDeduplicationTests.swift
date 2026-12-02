@@ -35,33 +35,39 @@ final class PurchaseDeduplicationTests: XCTestCase {
         PurchaseConfirmation(cartValue: cartValue, cartCount: 3, cartCountCheckout: 3, orderNumber: orderNumber, orderTime: orderTime)
     }
 
-    // MARK: - Equality (same order within ±1 hour)
+    // MARK: - isDuplicate (same order within ±1 hour)
 
     func testSameOrderSameTimeIsEqual() {
-        XCTAssertTrue(purchase() == purchase())
+        XCTAssertTrue(purchase().isDuplicate(of: purchase()))
     }
 
     func testSameOrderWithinOneHourIsEqual() {
-        XCTAssertTrue(purchase(orderTime: 1_000_000) == purchase(orderTime: 1_000_000 + 3_599))
-        XCTAssertTrue(purchase(orderTime: 1_000_000) == purchase(orderTime: 1_000_000 - 3_599))
+        XCTAssertTrue(purchase(orderTime: 1_000_000).isDuplicate(of: purchase(orderTime: 1_000_000 + 3_599)))
+        XCTAssertTrue(purchase(orderTime: 1_000_000).isDuplicate(of: purchase(orderTime: 1_000_000 - 3_599)))
     }
 
     func testSameOrderExactlyOneHourApartIsEqual() {
-        XCTAssertTrue(purchase(orderTime: 1_000_000) == purchase(orderTime: 1_000_000 + .hour))
+        XCTAssertTrue(purchase(orderTime: 1_000_000).isDuplicate(of: purchase(orderTime: 1_000_000 + .hour)))
     }
 
     func testSameOrderMoreThanOneHourApartIsNotEqual() {
-        XCTAssertFalse(purchase(orderTime: 1_000_000) == purchase(orderTime: 1_000_000 + .hour + 1))
-        XCTAssertFalse(purchase(orderTime: 1_000_000) == purchase(orderTime: 1_000_000 - .hour - 1))
+        XCTAssertFalse(purchase(orderTime: 1_000_000).isDuplicate(of: purchase(orderTime: 1_000_000 + .hour + 1)))
+        XCTAssertFalse(purchase(orderTime: 1_000_000).isDuplicate(of: purchase(orderTime: 1_000_000 - .hour - 1)))
     }
 
     func testDifferentOrderIsNotEqual() {
-        XCTAssertFalse(purchase("ORDER-1") == purchase("ORDER-2"))
+        XCTAssertFalse(purchase("ORDER-1").isDuplicate(of: purchase("ORDER-2")))
     }
 
     func testSameValueDifferentOrderIsNotEqual() {
         // Two genuine orders of the same value at the same time must not be merged.
-        XCTAssertFalse(purchase("ORDER-1", cartValue: 10) == purchase("ORDER-2", cartValue: 10))
+        XCTAssertFalse(purchase("ORDER-1", cartValue: 10).isDuplicate(of: purchase("ORDER-2", cartValue: 10)))
+    }
+
+    func testEqualityComparesAllValues() {
+        XCTAssertTrue(purchase() == purchase())
+        XCTAssertFalse(purchase(cartValue: 10) == purchase(cartValue: 20))
+        XCTAssertFalse(purchase(orderTime: 1_000_000) == purchase(orderTime: 1_000_001))
     }
 
     // MARK: - PurchaseConfirmation helpers

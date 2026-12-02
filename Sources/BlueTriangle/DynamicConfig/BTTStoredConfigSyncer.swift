@@ -258,6 +258,7 @@ class BTTStoredConfigSyncer {
                 if BlueTriangle.initialized && isEnable != BlueTriangle.enableAllTracking{
                     BlueTriangle.enableAllTracking = isEnable
                     BlueTriangle.applyAllTrackerState()
+                    BlueTriangle.notifyEnableAllTrackingChanged()
                 }
                 
                 if BlueTriangle.initialized {

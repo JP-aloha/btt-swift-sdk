@@ -104,8 +104,17 @@ public extension PurchaseConfirmation {
     static func == (lhs: PurchaseConfirmation, rhs: PurchaseConfirmation) -> Bool {
           let a = lhs.snapshot()
           let b = rhs.snapshot()
-          return a.orderNumber == b.orderNumber && abs(a.orderTime - b.orderTime) <= TimeInterval.hour
+          return a == b
       }
+}
+
+extension PurchaseConfirmation {
+    /// Same order number within ±1 hour of `other` - used to de-duplicate purchase confirmations.
+    func isDuplicate(of other: PurchaseConfirmation) -> Bool {
+        let a = snapshot()
+        let b = other.snapshot()
+        return a.orderNumber == b.orderNumber && abs(a.orderTime - b.orderTime) <= TimeInterval.hour
+    }
 }
 
 // MARK: - Codable (stored in the session as the last purchase confirmation)

@@ -164,7 +164,7 @@ class SessionManager : SessionManagerProtocol{
         guard !orderNumber.isEmpty else { return }
         lock.sync {
             let session = currentSession ?? invalidateSession()
-            if let lastPurchase = session.lastPurchaseConfirmation, purchase == lastPurchase {
+            if let lastPurchase = session.lastPurchaseConfirmation, purchase.isDuplicate(of: lastPurchase) {
                 purchase.deduplicate()
                 logger.info("BlueTriangle:SessionManager: Duplicate purchase for order \(orderNumber); cart value sent as page value")
             } else {
@@ -279,7 +279,7 @@ extension SessionManager {
                 BlueTriangle.updateConfigKey(session.configKey)
                 sessionStore.saveSession(session)
             }
-            BlueTriangle.notifyConfigurationChanged(SdkConfiguration(session: session, enableAllTracking: BlueTriangle.enableAllTracking))
+            BlueTriangle.notifyConfigurationChanged(session: session)
         }
     }
 }

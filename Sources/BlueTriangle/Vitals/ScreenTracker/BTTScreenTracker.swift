@@ -71,7 +71,7 @@ public final class BTTScreenTracker {
         }
     }
 
-    /// Records one JS-thread hang on this screen, reported live by the React Native SDK s
+    /// Records one JS-thread hang on this screen, reported live by the React Native SDK.
     public func reportJSHang(durationMs: Int64) {
         guard durationMs > 0 else { return }
         lock.sync {

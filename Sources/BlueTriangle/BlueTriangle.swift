@@ -1794,6 +1794,7 @@ extension BlueTriangle {
 
     private static var _onConfigurationChanged: ((SdkConfiguration) -> Void)?
     private static var _lastConfiguration: SdkConfiguration?
+    private static var _lastConfigSession: SessionData?
 
     /// Called on the main queue with the configuration applied to the SDK for the current session
     /// (new session and every app launch). Exposes the config to the React Native SDK, like the
@@ -1807,18 +1808,27 @@ extension BlueTriangle {
                 return _lastConfiguration
             }
             if let newValue, let lastConfig {
-                newValue(lastConfig)
+                DispatchQueue.main.async { newValue(lastConfig) }
             }
         }
     }
 
-    internal static func notifyConfigurationChanged(_ config: SdkConfiguration) {
+    internal static func notifyConfigurationChanged(session: SessionData) {
+        let config = SdkConfiguration(session: session, enableAllTracking: enableAllTracking)
         let callback: ((SdkConfiguration) -> Void)? = trackingLock.sync {
+            _lastConfigSession = session
             _lastConfiguration = config
             return _onConfigurationChanged
         }
         guard let callback else { return }
         DispatchQueue.main.async { callback(config) }
+    }
+
+    /// Sends the last applied configuration again with the new `enableAllTracking` value,
+    /// so React Native is told when remote config turns tracking off or on.
+    internal static func notifyEnableAllTrackingChanged() {
+        guard let session = trackingLock.sync({ _lastConfigSession }) else { return }
+        notifyConfigurationChanged(session: session)
     }
 
     internal static func updateNetworkSampleRate(_ rate : Double) {
