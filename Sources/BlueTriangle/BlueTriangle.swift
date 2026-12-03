@@ -1774,6 +1774,7 @@ extension BlueTriangle{
             sessionManager?.stop()
             sessionManager = disableModeSessionManager
             sessionManager?.start(with: expiry)
+            notifyTrackingDisabled()
         }
     }
 }
@@ -1829,6 +1830,20 @@ extension BlueTriangle {
     internal static func notifyEnableAllTrackingChanged() {
         guard let session = trackingLock.sync({ _lastConfigSession }) else { return }
         notifyConfigurationChanged(session: session)
+    }
+
+    /// Tells React Native that tracking is off. Called when the SDK switches to disabled mode,
+    /// including at launch, when no session (and so no session config) exists.
+    internal static func notifyTrackingDisabled() {
+        // A fresh session holds the SDK's current settings, with every sampling decision off.
+        let config = SdkConfiguration(session: SessionData(expiration: 0), enableAllTracking: false)
+        let callback: ((SdkConfiguration) -> Void)? = trackingLock.sync {
+            _lastConfigSession = nil
+            _lastConfiguration = config
+            return _onConfigurationChanged
+        }
+        guard let callback else { return }
+        DispatchQueue.main.async { callback(config) }
     }
 
     internal static func updateNetworkSampleRate(_ rate : Double) {

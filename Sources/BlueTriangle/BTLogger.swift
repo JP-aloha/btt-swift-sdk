@@ -127,7 +127,9 @@ final class BTLogger: Logging {
         }
         let text = message()
         logger.log(level: level, message: { text }, file: file, function: function, line: line)
-        listener(listenerLevel, "\(function):\(line) - \(text)")
+        let entry = "\(function):\(line) - \(text)"
+        // Deliver on the main queue: callers may hold SDK locks, and the listener may call back into the SDK.
+        DispatchQueue.main.async { listener(listenerLevel, entry) }
     }
 }
 
