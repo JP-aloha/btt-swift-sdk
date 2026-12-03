@@ -165,7 +165,7 @@ class SessionManager : SessionManagerProtocol{
         lock.sync {
             let session = currentSession ?? invalidateSession()
             if let lastPurchase = session.lastPurchaseConfirmation, purchase.isDuplicate(of: lastPurchase) {
-                purchase.deduplicate()
+                purchase.deduplicate(keeping: lastPurchase)
                 logger.info("BlueTriangle:SessionManager: Duplicate purchase for order \(orderNumber); cart value sent as page value")
             } else {
                 session.lastPurchaseConfirmation = purchase.makeCopy()

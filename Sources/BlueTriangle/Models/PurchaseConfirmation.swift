@@ -159,10 +159,13 @@ extension PurchaseConfirmation {
             orderTime: s.orderTime)
     }
 
-    /// Marks this purchase as a duplicate: the cart value is sent as page value and no revenue is counted.
-    func deduplicate() {
+    /// Marks this purchase as a duplicate of `first`: the first purchase's cart value is sent as page value
+    /// and no revenue is counted. Using the first purchase (not this object's own cart value) keeps the value
+    /// right even when the same object is sent again after an earlier call already set its cart value to 0.
+    func deduplicate(keeping first: PurchaseConfirmation) {
+        let firstCartValue = first.cartValue
         lock.sync {
-            _pageValue = _cartValue
+            _pageValue = firstCartValue
             _cartValue = 0.0
         }
     }

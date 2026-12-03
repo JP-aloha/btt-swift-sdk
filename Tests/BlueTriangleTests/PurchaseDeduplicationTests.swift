@@ -74,7 +74,7 @@ final class PurchaseDeduplicationTests: XCTestCase {
 
     func testDeduplicateMovesCartValueToPageValue() {
         let p = purchase(cartValue: 49.99)
-        p.deduplicate()
+        p.deduplicate(keeping: purchase(cartValue: 49.99))
         XCTAssertEqual(p.pageValue, 49.99)
         XCTAssertEqual(p.cartValue, 0)
         XCTAssertEqual(p.orderNumber, "ORDER-1")
@@ -132,6 +132,16 @@ final class PurchaseDeduplicationTests: XCTestCase {
         XCTAssertEqual(second.cartValue, 0)
         XCTAssertEqual(third.cartValue, 0)
         XCTAssertEqual(third.pageValue, 49.99)
+    }
+
+    func testSameObjectSentThreeTimesKeepsFirstPurchaseValue() {
+        let p = purchase(cartValue: 49.99, orderTime: 1_000_000)
+        sessionManager.deduplicatePurchase(p) // first: counted as revenue
+        sessionManager.deduplicatePurchase(p) // second: duplicate
+        sessionManager.deduplicatePurchase(p) // third: still a duplicate of the first, value not lost
+        XCTAssertEqual(p.pageValue, 49.99)
+        XCTAssertEqual(p.cartValue, 0)
+        XCTAssertEqual(sessionManager.getSessionData()?.lastPurchaseConfirmation?.cartValue, 49.99)
     }
 
     func testSameOrderAfterMoreThanOneHourIsNotDeduplicated() {
