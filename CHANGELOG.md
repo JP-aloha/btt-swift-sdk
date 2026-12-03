@@ -1,4 +1,4 @@
-# Blue Triangle 3.17.0 Latest
+# Blue Triangle 3.16.1 Latest
 ### New Features & Improvements
 - Added purchase confirmation de-duplication so a repeated order (same order number within ±1 hour in a session) is not counted as revenue twice.
 - Added `onConfigurationChanged` so the React Native SDK uses the same remote config and sampling decisions as the native SDK.
