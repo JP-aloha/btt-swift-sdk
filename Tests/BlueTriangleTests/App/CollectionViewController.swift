@@ -103,7 +103,7 @@ final class CollectionViewController: UIViewController {
                 let photos = try await networkClient.fetchPhotos(albumId: album.id)
 
                 let snapshot = SingleSection.makeInitialSnapshot(for: photos)
-                dataSource.apply(snapshot)
+                await MainActor.run { self.dataSource.apply(snapshot) }
 
                 // FIXME: end timer after all cells load
                 if let timer = self.timer {

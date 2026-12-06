@@ -92,7 +92,7 @@ extension MetricKitWatchDog {
 
     @available(iOS 16.0, *)
     func appLaunchSummary(for diagnostic: MXAppLaunchDiagnostic) -> String {
-        "Slow app launch detected, indicating that the app took longer than expected to launch"
+        "Slow app launch detected, indicating that the app took longer than expected to launch."
     }
 
     func crashTitle(for diagnostic: MXCrashDiagnostic) -> String {
@@ -131,8 +131,8 @@ extension MetricKitWatchDog {
             return
         }
 
-        let (message, flattenedStackTrace, crashLocation) = crashStyleMessage(summary: crashSummary(for: diagnostic), callStackTree: diagnostic.callStackTree)
-        let stackTrace = structuredStackTrace(for: diagnostic) ?? flattenedStackTrace
+        let (message, flattenedStackTrace, crashLocation) = crashStyleMessage(summary: crashSummary(for: diagnostic), callStackTree: diagnostic.callStackTree, shape: .crash)
+        let stackTrace = structuredStackTrace(for: diagnostic, shape: .crash) ?? flattenedStackTrace
 
         var extraPairs = [String]()
         if let signal = diagnostic.signal?.intValue { extraPairs.append("signal: \(signal)") }
@@ -174,14 +174,14 @@ extension MetricKitWatchDog {
         }
     }
 
-    /// Structured (JSON-string) stack trace for a crash diagnostic - nil if the call stack tree
-    /// can't be decoded or has no call stacks, in which case reportCrash() falls back to the
+    /// Structured (JSON-string) stack trace for any MetricKit diagnostic - nil if the call stack tree
+    /// can't be decoded or has no call stacks, in which case the caller falls back to the
     /// flattened plain-text format.
-    private func structuredStackTrace(for diagnostic: MXCrashDiagnostic) -> String? {
+    private func structuredStackTrace(for diagnostic: MXCallStackTreeProviding, shape: MXCallStackTreeJSON.Shape) -> String? {
         guard let tree = MXCallStackTreeJSON.decode(from: diagnostic.callStackTree.jsonRepresentation()) else {
             return nil
         }
-        return tree.buildStructuredStackTrace()
+        return tree.buildStructuredStackTrace(shape: shape)
     }
 
     private func crashSummary(for diagnostic: MXCrashDiagnostic) -> String {
@@ -223,7 +223,9 @@ extension MetricKitWatchDog {
     ) {
         guard BlueTriangle.shouldReportNonFatalErrors else { return }
 
-        let (message, stackTrace, location) = crashStyleMessage(summary: summary, callStackTree: diagnostic.callStackTree)
+        // Hang, launch, CPU and disk write send a sampled tree, not a crash chain.
+        let (message, flattenedStackTrace, location) = crashStyleMessage(summary: summary, callStackTree: diagnostic.callStackTree, shape: .sampled)
+        let stackTrace = structuredStackTrace(for: diagnostic, shape: .sampled) ?? flattenedStackTrace
         let eMeta = eMetaString(diagnostic, extraPairs: extraMetadataPairs)
 
         guard isLive, let timer = BlueTriangle.recentTimer() else {
@@ -332,10 +334,10 @@ private extension MetricKitWatchDog {
     /// `message` is just the summary and (if known) the crash location - at most two lines. The actual
     /// call stack goes in `stackTrace` instead, flattened to a single line (its own newlines replaced
     /// with spaces) rather than embedded in `message` alongside everything else.
-    func crashStyleMessage(summary: String, callStackTree: MXCallStackTree) -> (message: String, stackTrace: String?, location: String?) {
+    func crashStyleMessage(summary: String, callStackTree: MXCallStackTree, shape: MXCallStackTreeJSON.Shape) -> (message: String, stackTrace: String?, location: String?) {
         let appBinaryName = Bundle.main.infoDictionary?["CFBundleExecutable"] as? String
         let tree = MXCallStackTreeJSON.decode(from: callStackTree.jsonRepresentation())
-        let crashLocation = tree?.crashedThreadFrame(preferringBinaryNamed: appBinaryName)?.formattedCrashLocation()
+        let crashLocation = tree?.crashedThreadFrame(preferringBinaryNamed: appBinaryName, shape: shape)?.formattedCrashLocation()
 
         var messageLines = [summary]
         if let crashLocation {
@@ -343,7 +345,7 @@ private extension MetricKitWatchDog {
         }
         let message = messageLines.joined(separator: "\n")
 
-        let stackTraceText = tree?.formattedStackTrace() ?? "Call stack unavailable"
+        let stackTraceText = tree?.formattedStackTrace(shape: shape) ?? "Call stack unavailable"
         let stackTrace = stackTraceText
             .components(separatedBy: .newlines)
             .filter { !$0.isEmpty }

@@ -13,6 +13,18 @@ struct MXCallStackTreeJSON: Decodable {
     struct CallStack: Decodable {
         let threadAttributed: Bool?
         let callStackRootFrames: [Frame]
+
+        enum CodingKeys: String, CodingKey {
+            case threadAttributed, callStackRootFrames
+        }
+
+        /// A thread with no `callStackRootFrames` becomes an empty stack, so one bad thread
+        /// doesn't fail decoding of the whole tree.
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            threadAttributed = try container.decodeIfPresent(Bool.self, forKey: .threadAttributed)
+            callStackRootFrames = try container.decodeIfPresent([Frame].self, forKey: .callStackRootFrames) ?? []
+        }
     }
 
     struct Frame: Decodable {
@@ -20,7 +32,14 @@ struct MXCallStackTreeJSON: Decodable {
         let binaryUUID: String?
         let address: UInt64?
         let offsetIntoBinaryTextSegment: Int?
+        let sampleCount: Int?
         let subFrames: [Frame]?
+    }
+
+    /// How a diagnostic's call stack tree is laid out.
+    enum Shape {
+        case crash
+        case sampled
     }
 }
 
@@ -30,13 +49,13 @@ extension MXCallStackTreeJSON {
     }
 
 
-    func formattedStackTrace() -> String? {
+    func formattedStackTrace(shape: Shape = .crash) -> String? {
         guard !callStacks.isEmpty else { return nil }
         var lines = [String]()
         for (index, callStack) in callStacks.enumerated() {
             let attributed = callStack.threadAttributed == true ? " Crashed" : ""
             lines.append("Thread \(index)\(attributed):")
-            let frames = callStack.callStackRootFrames.flatMap { $0.flattenedDeepestFirst() }
+            let frames = callStack.stackFrames(shape: shape)
             for (frameIndex, frame) in frames.enumerated() {
                 lines.append(frame.formattedFrameLine(index: frameIndex))
             }
@@ -47,8 +66,15 @@ extension MXCallStackTreeJSON {
     /// Walks from the deepest/actual crash frame outward toward its caller, and returns the first
     /// (deepest) frame in that chain that belongs to the app's own binary - not a system/framework
     /// frame, and not a later app frame further up the chain either.
-    func crashedThreadFrame(preferringBinaryNamed appBinaryName: String?) -> Frame? {
+    func crashedThreadFrame(preferringBinaryNamed appBinaryName: String?, shape: Shape = .crash) -> Frame? {
         let stack = callStacks.first(where: { $0.threadAttributed == true }) ?? callStacks.first
+        if shape == .sampled {
+            let frames = stack?.stackFrames(shape: .sampled) ?? []
+            if let appBinaryName, let appFrame = frames.first(where: { $0.binaryName == appBinaryName }) {
+                return appFrame
+            }
+            return frames.first
+        }
         guard var frame = stack?.callStackRootFrames.first else { return nil }
 
         var chain = [frame]
@@ -65,11 +91,36 @@ extension MXCallStackTreeJSON {
 }
 
 extension MXCallStackTreeJSON.Frame {
+    /// Same text as the structured stack trace's `fLine`.
     func formattedCrashLocation() -> String {
-        let name = binaryName ?? "???"
-        let addressHex = String(format: "0x%016llx", address ?? 0)
-        let offset = offsetIntoBinaryTextSegment ?? 0
-        return "\(name.paddedToColumn(binaryNameColumnWidth))\(addressHex) \(name) + \(offset)"
+        formattedFrameLineWithoutIndex()
+    }
+}
+
+extension MXCallStackTreeJSON.CallStack {
+    /// This thread's frames, top of stack (the frame that was running) first.
+    func stackFrames(shape: MXCallStackTreeJSON.Shape) -> [MXCallStackTreeJSON.Frame] {
+        switch shape {
+        case .crash:
+            return callStackRootFrames.flatMap { $0.flattenedDeepestFirst() }
+        case .sampled:
+            // Heaviest path: from the heaviest root, follow the child with the highest sampleCount
+            // down to the leaf, then reverse so the leaf is first - the same order as crashes.
+            guard var frame = callStackRootFrames.heaviest() else { return [] }
+            var path = [frame]
+            while let next = frame.subFrames?.heaviest() {
+                path.append(next)
+                frame = next
+            }
+            return path.reversed()
+        }
+    }
+}
+
+private extension Array where Element == MXCallStackTreeJSON.Frame {
+    /// The frame with the highest `sampleCount` (missing counts as 0); the first one on a tie.
+    func heaviest() -> MXCallStackTreeJSON.Frame? {
+        self.max { ($0.sampleCount ?? 0) < ($1.sampleCount ?? 0) }
     }
 }
 
@@ -87,23 +138,16 @@ private extension MXCallStackTreeJSON.Frame {
 
     /// Same line, without the leading frame index - for the structured stack trace's `fLine`,
     /// where the index is already its own `i` field and repeating it would be redundant.
+    /// `<binaryName> 0x<address, 16 hex digits> <binaryName> + <offset>`, single spaces, no padding.
     func formattedFrameLineWithoutIndex() -> String {
         let name = binaryName ?? "???"
         let addressHex = String(format: "0x%016llx", address ?? 0)
         let offset = offsetIntoBinaryTextSegment ?? 0
-        return "\(name.paddedToColumn(binaryNameColumnWidth))\(addressHex) \(name) + \(offset)"
+        return "\(name) \(addressHex) \(name) + \(offset)"
     }
 }
 
-private let binaryNameColumnWidth = 31
-
-private extension String {
-    func paddedToColumn(_ width: Int) -> String {
-        count >= width ? self : self + String(repeating: " ", count: width - count)
-    }
-}
-
-// MARK: - Structured (JSON) stack trace, for crash diagnostics only
+// MARK: - Structured (JSON) stack trace, for all MetricKit diagnostics
 
 /// Minimal, versioned shape (meta + per-thread frame stacks) so `stackTrace` can carry a parseable
 /// JSON string instead of the flattened plain-text format `formattedStackTrace()` produces. Deliberately
@@ -124,7 +168,8 @@ struct CrashStackTraceReport: Encodable {
 
     struct Frame: Encodable {
         let i: Int
-        let bId: String?
+        /// Always present - empty when MetricKit gives no binary UUID for the frame.
+        let bId: String
         let fLine: String
     }
 
@@ -142,19 +187,19 @@ struct CrashStackTraceReport: Encodable {
 private let stackTraceFormatVersion = "1.0.0"
 
 extension MXCallStackTreeJSON {
-    /// Builds the structured crash report and returns it JSON-encoded as a string, or nil if there
+    /// Builds the structured stack trace (same JSON for every MetricKit type) and returns it JSON-encoded as a string, or nil if there
     /// are no call stacks to report (matching `formattedStackTrace()`'s own nil-when-empty behavior).
-    func buildStructuredStackTrace() -> String? {
+    func buildStructuredStackTrace(shape: Shape = .crash) -> String? {
         guard !callStacks.isEmpty else { return nil }
 
         let threads: [CrashStackTraceReport.Thread] = callStacks.enumerated().map { index, callStack in
             let isCrashed = callStack.threadAttributed == true
-            let frames = callStack.callStackRootFrames.flatMap { $0.flattenedDeepestFirst() }
+            let frames = callStack.stackFrames(shape: shape)
 
             let stack: [CrashStackTraceReport.Frame] = frames.enumerated().map { frameIndex, frame in
                 CrashStackTraceReport.Frame(
                     i: frameIndex,
-                    bId: frame.binaryUUID,
+                    bId: frame.binaryUUID ?? "",
                     fLine: frame.formattedFrameLineWithoutIndex())
             }
 

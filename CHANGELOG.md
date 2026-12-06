@@ -5,6 +5,7 @@
 - Added `reportJSHang(durationMs:)` so React Native JS-thread hangs are included in the screen's responsiveness grade.
 - Added `setLogListener(_:)` so native SDK logs can be shown in the React Native terminal.
 - Added `symbolType` to MetricKit stack traces so crashes are symbolicated correctly.
+- MetricKit hang, slow launch, excessive CPU and disk write reports now send the same JSON stack trace as crashes.
 - Fixed the ANR message so it reads clearly: "Potential ANR Detected. A task blocked the main thread for 5.0 seconds.
 
 # Blue Triangle 3.16.0, Nov 3 2026
