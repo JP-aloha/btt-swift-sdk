@@ -99,6 +99,16 @@ final public class PurchaseConfirmation: NSObject, @unchecked Sendable {
         }
     }
 }
+// MARK: - Equatable
+public extension PurchaseConfirmation {
+    /// Public since 3.0, kept unchanged for host apps. The SDK's de-duplication uses `isDuplicate(of:)`, not this.
+    static func == (lhs: PurchaseConfirmation, rhs: PurchaseConfirmation) -> Bool {
+          let a = lhs.snapshot()
+          let b = rhs.snapshot()
+
+          return a.cartValue == b.cartValue && (a.orderNumber == b.orderNumber || ( b.orderTime <= a.orderTime + TimeInterval.day && b.orderTime >= a.orderTime - TimeInterval.day))
+      }
+}
 
 extension PurchaseConfirmation {
     /// Same order number within ±1 hour of `other` - used to de-duplicate purchase confirmations.
