@@ -90,7 +90,7 @@ final public class PurchaseConfirmation: NSObject, @unchecked Sendable {
         _cartCountCheckout = cartCountCheckout
     }
 
-    // MARK: - Equality + dedup using snapshots
+    // MARK: - Snapshot (all values read under one lock)
 
     private func snapshot() -> (pageValue: Decimal, cartValue: Decimal, orderNumber: String,
                                 cartCount: Int, cartCountCheckout: Int, orderTime: TimeInterval) {
@@ -98,14 +98,6 @@ final public class PurchaseConfirmation: NSObject, @unchecked Sendable {
             (_pageValue, _cartValue, _orderNumber, _cartCount, _cartCountCheckout, _orderTime)
         }
     }
-}
-// MARK: - Equatable
-public extension PurchaseConfirmation {
-    static func == (lhs: PurchaseConfirmation, rhs: PurchaseConfirmation) -> Bool {
-          let a = lhs.snapshot()
-          let b = rhs.snapshot()
-          return a == b
-      }
 }
 
 extension PurchaseConfirmation {

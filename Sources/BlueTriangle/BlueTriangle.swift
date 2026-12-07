@@ -209,6 +209,8 @@ final public class BlueTriangle: NSObject {
     private static let timerLock = NSLock()
     private static let groupCaptureLock = NSLock()
     private static let networkCaptureLock = NSLock()
+    /// Taken while `SessionManager` holds its own lock (`update*`, `notifyConfigurationChanged`),
+    /// so never read the session (`session()`, `sessionData()`) while holding it: that's the opposite order.
     private static let trackingLock = NSRecursiveLock()
     private static let crashAndMetricKitTrackingLock = NSLock()
     private static let enableAllTrackingLock = NSLock()
@@ -376,7 +378,7 @@ final public class BlueTriangle: NSObject {
     
     /// Blue Triangle Technologies-assigned site ID.
     @objc public static var siteID: String {
-        trackingLock.sync { session()?.siteID ?? configuration.siteID }
+        lock.sync { session()?.siteID ?? configuration.siteID }
     }
 
     /// Global User ID.

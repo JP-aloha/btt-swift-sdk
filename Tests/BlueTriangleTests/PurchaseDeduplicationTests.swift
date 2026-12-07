@@ -64,12 +64,6 @@ final class PurchaseDeduplicationTests: XCTestCase {
         XCTAssertFalse(purchase("ORDER-1", cartValue: 10).isDuplicate(of: purchase("ORDER-2", cartValue: 10)))
     }
 
-    func testEqualityComparesAllValues() {
-        XCTAssertTrue(purchase() == purchase())
-        XCTAssertFalse(purchase(cartValue: 10) == purchase(cartValue: 20))
-        XCTAssertFalse(purchase(orderTime: 1_000_000) == purchase(orderTime: 1_000_001))
-    }
-
     // MARK: - PurchaseConfirmation helpers
 
     func testDeduplicateMovesCartValueToPageValue() {
