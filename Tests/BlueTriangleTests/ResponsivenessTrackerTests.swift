@@ -132,5 +132,68 @@ final class ResponsivenessTrackerTests: XCTestCase {
         XCTAssertEqual(report.totalHangDuration, 30000)
         XCTAssertEqual(report.longestHang, 30000)
     }
+
+    // MARK: - Hang threshold (750 ms or more is a hang)
+
+    func testFrameOfExactly750msIsAHang() {
+        let tracker = ResponsivenessTracker(now: { 0 })
+        tracker.start()
+
+        tracker.processFrame(expected: 1.0 / 60.0, actual: 0.75)
+
+        let report = tracker.makeReport()
+        XCTAssertEqual(report.hangCount, 1)
+        XCTAssertEqual(report.longestHang, 750)
+        XCTAssertEqual(report.hitchCount, 0)
+    }
+
+    func testFrameOf749msAt60HzIsAHitchInThe750Bucket() {
+        let tracker = ResponsivenessTracker(now: { 0 })
+        tracker.start()
+
+        // 749ms actual vs 16.7ms expected -> ~732ms excess -> hitch, in the (450, 750] bucket
+        tracker.processFrame(expected: 1.0 / 60.0, actual: 0.749)
+
+        let report = tracker.makeReport()
+        XCTAssertEqual(report.hangCount, 0)
+        XCTAssertEqual(report.hitchCount, 1)
+        XCTAssertEqual(report.hitchHistograms.first { $0.upperBoundMs == 750 }?.count, 1)
+        XCTAssertEqual(report.hitchHistograms.filter { $0.upperBoundMs != 750 }.map(\.count).reduce(0, +), 0)
+    }
+
+    // MARK: - Time away from the app is never a hang
+
+    func testNoHangWhenAppResignsActiveWithoutInactiveTick() {
+        var currentTime: CFTimeInterval = 0
+        let tracker = ResponsivenessTracker(now: { currentTime })
+        tracker.start()
+        currentTime = 0.016
+        tracker.recordTick(at: currentTime)
+
+        // e.g. the user holds in the app switcher, then goes home: no tick fires while inactive.
+        NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+        currentTime = 5.016
+        tracker.end()
+
+        let report = tracker.makeReport()
+        XCTAssertEqual(report.hangCount, 0)
+        XCTAssertEqual(report.longestHang, 0)
+    }
+
+    func testNoHangFromShortInterruptionReadBeforeEnd() {
+        var currentTime: CFTimeInterval = 0
+        let tracker = ResponsivenessTracker(now: { currentTime })
+        tracker.start()
+        currentTime = 0.016
+        tracker.recordTick(at: currentTime)
+
+        // e.g. Notification Center open for 5s.
+        NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+        currentTime = 5.016
+
+        let report = tracker.makeReport()
+        XCTAssertEqual(report.hangCount, 0)
+        tracker.end()
+    }
 }
 #endif

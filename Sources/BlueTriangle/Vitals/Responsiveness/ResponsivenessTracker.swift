@@ -36,7 +36,7 @@ enum HangClassifier {
 
     static func classify(actual: CFTimeInterval, floorMs: Millisecond) -> Classification {
         let durationMs = actual * 1000
-        return Classification(isHang: durationMs > Double(floorMs), durationMs: durationMs)
+        return Classification(isHang: durationMs >= Double(floorMs), durationMs: durationMs)
     }
 }
 
@@ -66,6 +66,7 @@ final class ResponsivenessTracker: ResponsivenessTracking {
     private var jsLongestHang: Millisecond = 0
     private let jsLock = NSLock()
     private let now: () -> CFTimeInterval
+    private var resignActiveObserver: NSObjectProtocol?
 
     init(
         relativeTolerance: Double = Constants.Responsiveness.relativeTolerance,
@@ -80,6 +81,7 @@ final class ResponsivenessTracker: ResponsivenessTracking {
     }
 
     deinit {
+        removeResignActiveObserver()
         if state != .ended {
             displayLink?.invalidate()
         }
@@ -105,15 +107,37 @@ final class ResponsivenessTracker: ResponsivenessTracking {
         let link = CADisplayLink(target: DisplayLinkProxy(self), selector: #selector(DisplayLinkProxy.tick))
         link.add(to: .main, forMode: .common)
         displayLink = link
+        observeResignActive()
         state = .started
     }
 
     func end() {
+        removeResignActiveObserver()
         flushPendingGapIfNeeded()
         lastTimestamp = 0
         displayLink?.invalidate()
         displayLink = nil
         state = .ended
+    }
+
+    // Time spent outside the app (Notification Center, Control Center, a system alert, the app switcher)
+    // is not a hang: drop the last tick as soon as the app resigns active, so neither the next tick nor
+    // the flush in end() measures that gap. A real freeze blocks the main thread, so this can't fire during one.
+    private func observeResignActive() {
+        removeResignActiveObserver()
+        resignActiveObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.willResignActiveNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            self?.lastTimestamp = 0
+        }
+    }
+
+    private func removeResignActiveObserver() {
+        guard let resignActiveObserver else { return }
+        NotificationCenter.default.removeObserver(resignActiveObserver)
+        self.resignActiveObserver = nil
     }
 
     private func flushPendingGapIfNeeded() {
