@@ -20,7 +20,7 @@ extension BreadcrumbEvent {
         try container.encode(type.rawValue, forKey: .type)
         var dataContainer = container.nestedContainer(keyedBy: BreadcrumbKeys.self, forKey: .data)
         for (key, value) in data {
-            try dataContainer.encode(value, forKey: key)
+            try dataContainer.encode(key.limited(value), forKey: key)
         }
     }
 }
@@ -34,6 +34,19 @@ enum BreadcrumbType: String, Codable {
     case appUpdate = "app.update"
     case userEvent = "user.event"
     case systemEvent = "system.event"
+}
+
+extension BreadcrumbKeys {
+    /// The value cut to its key's limit (200 characters for a URL, 100 for anything else), keeping the start
+    /// and ending in "..." when cut. The result is never longer than the limit.
+    func limited(_ value: String) -> String {
+        let limit = self == .url ? Constants.Breadcrums.Default.maxURLLength : Constants.Breadcrums.Default.maxValueLength
+        guard value.count > limit else { return value }
+        return value.prefix(limit - Self.truncationMark.count) + Self.truncationMark
+    }
+
+    static let truncationMark = "..."
+
 }
 
 enum BreadcrumbKeys: String, CodingKey, Codable {

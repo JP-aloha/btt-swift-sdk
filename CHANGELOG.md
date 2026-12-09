@@ -1,4 +1,8 @@
-# Blue Triangle 3.16.0, Latest
+# Blue Triangle 3.16.1, Latest
+### New Features & Improvements
+- Fixed a possible out-of-memory crash (NSMallocException) when recording breadcrumbs: breadcrumbs are no longer rebuilt from the whole history on every event, every report carries the newest breadcrumbs up to 16 KB, and breadcrumb values are cut to 200 characters for URLs and 100 for everything else, ending in "..." when cut.
+
+# Blue Triangle 3.16.0, Nov 3 2026
 ### New Features & Improvements
 - Added MetricKit integration to capture and report crash, hang, CPU, disk write, and slow launch diagnostics.
 - Improved crash and error reporting with structured stack traces for MetricKit crashes and diagnostics.

@@ -9,7 +9,7 @@ import Foundation
 import AppEventLogger
 #endif
 
-// MARK: - Placeholder (event slot only — data is read from jsonData directly)
+// MARK: - Placeholder (event slot only for breadcrumbs loaded from disk)
 private struct PlaceholderBreadcrumb: BreadcrumbEvent {
     var timestamp: Millisecond = 0
     var type: BreadcrumbType = .userEvent
@@ -19,17 +19,34 @@ private struct PlaceholderBreadcrumb: BreadcrumbEvent {
 // MARK: - BreadcrumbCollector
 final class BreadcrumbCollector {
 
+    /// One breadcrumb. Only its two strings are kept: `fragment` (flat JSON, for reports and disk)
+    /// and `escapedFragment` (for the native crash handler).
     private struct Entry {
         var event: any BreadcrumbEvent
-        var data: Data
         let key: String
         var count: Int
         var firstTimestamp: Millisecond
         var lastTimestamp: Millisecond
         let isMergeCandidate: Bool
+        let fragment: String?
+        let escapedFragment: String?
+
+        init(event: any BreadcrumbEvent, fragment: String?, key: String, count: Int,
+             firstTimestamp: Millisecond, lastTimestamp: Millisecond, isMergeCandidate: Bool) {
+            self.event = event
+            self.key = key
+            self.count = count
+            self.firstTimestamp = firstTimestamp
+            self.lastTimestamp = lastTimestamp
+            self.isMergeCandidate = isMergeCandidate
+            self.fragment = fragment
+            self.escapedFragment = fragment.map(BreadcrumbCollector.escaped)
+        }
     }
 
     private let queue = DispatchQueue(label: "com.bluetriangle.breadcrumb.collector")
+    private var crashStringNeedsUpdate = false
+    private let crashHandlerLimit = Constants.Breadcrums.Default.crashHandlerLimit
     private static let swiftUIViewSuffix = " SwiftUI View"
     private var entries: [Entry] = []
     private let mergeWindow: Millisecond = 5000
@@ -46,9 +63,17 @@ final class BreadcrumbCollector {
 
     func collect(_ breadcrumb: any BreadcrumbEvent) {
         queue.async {
-            guard let encoded = try? self.encoder.encode(breadcrumb) else { return }
-            self.captures(event: breadcrumb, data: encoded, key: Self.mergeKey(for: breadcrumb))
-            SignalHandler.setBreadcrumbs(self.generateBreadcrumbsString(true))
+            guard let encoded = try? self.encoder.encode(breadcrumb),
+                  let fragment = Self.flattenedJSON(from: encoded)
+            else { return }
+            self.captures(event: breadcrumb, fragment: fragment, key: Self.mergeKey(for: breadcrumb))
+            self.crashStringNeedsUpdate = true
+            // Runs after any breadcrumbs already queued, so a burst updates the crash handler once.
+            self.queue.async {
+                guard self.crashStringNeedsUpdate else { return }
+                self.crashStringNeedsUpdate = false
+                SignalHandler.setBreadcrumbs(self.makeString(\Entry.escapedFragment))
+            }
         }
     }
 
@@ -56,8 +81,10 @@ final class BreadcrumbCollector {
         queue.sync { entries.map { $0.event } }
     }
 
+    /// The breadcrumbs sent in reports (ANR, memory warning, network error, crash, MetricKit):
+    /// the newest ones that fit the same limit as the crash handler.
     func breadcrumbsString() -> String {
-        queue.sync { generateBreadcrumbsString() }
+        queue.sync { makeString(\Entry.fragment) }
     }
 
     func clear() {
@@ -67,17 +94,14 @@ final class BreadcrumbCollector {
     }
 
     func saveBreadcrumbsToDisk() {
-        queue.sync { diskStore.save(entries.map(\.data)) }
+        queue.sync { diskStore.save(entries.compactMap { $0.fragment.map { Data($0.utf8) } }) }
     }
 
     private func loadFromDisk() {
         guard let items = diskStore.load() else { return }
         entries = items.enumerated().compactMap { index, jsonData in
-            guard let obj = try? JSONSerialization.jsonObject(with: jsonData),
-                  let dict = obj as? [String: Any],
-                  let reEncoded = try? JSONSerialization.data(withJSONObject: dict)
-            else { return nil }
-            return Entry(event: PlaceholderBreadcrumb(), data: reEncoded, key: "\(index)", count: 1, firstTimestamp: 0, lastTimestamp: 0, isMergeCandidate: false)
+            guard let fragment = Self.flattenedJSON(from: jsonData) else { return nil }
+            return Entry(event: PlaceholderBreadcrumb(), fragment: fragment, key: "\(index)", count: 1, firstTimestamp: 0, lastTimestamp: 0, isMergeCandidate: false)
         }
         logger.debug("BlueTriangle:BreadcrumbCollector - Loaded \(self.entries.count) breadcrumbs from disk")
     }
@@ -112,19 +136,19 @@ final class BreadcrumbCollector {
         Constants.Breadcrums.UILifeCycle.onDisappear
     ]
 
-    private func captures(event: any BreadcrumbEvent, data: Data, key: String) {
+    private func captures(event: any BreadcrumbEvent, fragment: String, key: String) {
         if event.type == .userEvent,
            let last = entries.last,
            last.event.type == .userEvent,
            last.event.data[.targetClass] == event.data[.targetClass] {
-            entries[entries.count - 1] = Entry(event: event, data: data, key: key, count: 1, firstTimestamp: event.timestamp, lastTimestamp: event.timestamp, isMergeCandidate: false)
+            entries[entries.count - 1] = Entry(event: event, fragment: fragment, key: key, count: 1, firstTimestamp: event.timestamp, lastTimestamp: event.timestamp, isMergeCandidate: false)
             return
         }
 
         guard event.type == .uiLifecycle,
               let method = event.data[.event],
               Self.swiftUILifecycleMethods.contains(method) else {
-            entries.append(Entry(event: event, data: data, key: key, count: 1, firstTimestamp: event.timestamp, lastTimestamp: event.timestamp, isMergeCandidate: false))
+            entries.append(Entry(event: event, fragment: fragment, key: key, count: 1, firstTimestamp: event.timestamp, lastTimestamp: event.timestamp, isMergeCandidate: false))
             self.trimIfNeeded(relativeTo: event.timestamp)
             return
         }
@@ -140,16 +164,16 @@ final class BreadcrumbCollector {
 
         if occurrence >= minOccurrencesBeforeCollapse, let lastIndex = matchingIndices.last {
             let earliestTimestamp = matchingIndices.map { entries[$0].firstTimestamp }.min() ?? event.timestamp
-            let baseData = entries[lastIndex].data
+            let baseFragment = entries[lastIndex].fragment ?? fragment
             for index in matchingIndices.reversed() {
                 entries.remove(at: index)
             }
-            let mergedData = Self.applyingCount(occurrence, timestamp: event.timestamp, to: baseData) ?? data
-            entries.append(Entry(event: event, data: mergedData, key: key, count: occurrence, firstTimestamp: earliestTimestamp, lastTimestamp: event.timestamp, isMergeCandidate: true))
+            let merged = Self.applyingCount(occurrence, timestamp: event.timestamp, to: baseFragment) ?? fragment
+            entries.append(Entry(event: event, fragment: merged, key: key, count: occurrence, firstTimestamp: earliestTimestamp, lastTimestamp: event.timestamp, isMergeCandidate: true))
             self.trimIfNeeded(relativeTo: event.timestamp)
             return
         }
-        entries.append(Entry(event: event, data: data, key: key, count: 1, firstTimestamp: event.timestamp, lastTimestamp: event.timestamp, isMergeCandidate: true))
+        entries.append(Entry(event: event, fragment: fragment, key: key, count: 1, firstTimestamp: event.timestamp, lastTimestamp: event.timestamp, isMergeCandidate: true))
         self.trimIfNeeded(relativeTo: event.timestamp)
     }
 
@@ -161,24 +185,24 @@ final class BreadcrumbCollector {
         return "\(breadcrumb.type.rawValue)|\(sortedData)"
     }
 
-    private static func applyingCount(_ count: Int, timestamp: Millisecond, to data: Data) -> Data? {
-        guard let obj = try? JSONSerialization.jsonObject(with: data),
+    /// The flat breadcrumb JSON with its timestamp moved on and its class name showing the count.
+    private static func applyingCount(_ count: Int, timestamp: Millisecond, to fragment: String) -> String? {
+        guard let obj = try? JSONSerialization.jsonObject(with: Data(fragment.utf8)),
               var dict = obj as? [String: Any]
         else { return nil }
 
         dict[BreadcrumbKeys.timestamp.rawValue] = timestamp
 
-        if var nested = dict[BreadcrumbKeys.data.rawValue] as? [String: Any],
-           let className = nested[BreadcrumbKeys.className.rawValue] as? String {
+        if let className = dict[BreadcrumbKeys.className.rawValue] as? String {
             let name = rawClassName(from: className)
-            nested[BreadcrumbKeys.className.rawValue] = count > 1 ? "\(count) \(name)\(swiftUIViewSuffix)" : name
-            dict[BreadcrumbKeys.data.rawValue] = nested
+            let label = count > 1 ? "\(count) \(name)\(swiftUIViewSuffix)" : name
+            dict[BreadcrumbKeys.className.rawValue] = BreadcrumbKeys.className.limited(label)
         }
 
         guard JSONSerialization.isValidJSONObject(dict),
-              let newData = try? JSONSerialization.data(withJSONObject: dict)
+              let json = try? JSONSerialization.data(withJSONObject: dict)
         else { return nil }
-        return newData
+        return String(data: json, encoding: .utf8)
     }
 
     private static func rawClassName(from value: String) -> String {
@@ -192,26 +216,44 @@ final class BreadcrumbCollector {
         return result
     }
 
-    private func generateBreadcrumbsString(_ escaped: Bool = false) -> String {
-        var resultArray: [[String: Any]] = []
-        for entry in entries {
-            guard let obj = try? JSONSerialization.jsonObject(with: entry.data),
-                  var dict = obj as? [String: Any]
-            else { continue }
-            if let nested = dict.removeValue(forKey: "data") as? [String: Any] {
-                dict.merge(nested) { _, new in new }
-            }
-            resultArray.append(dict)
+    /// The newest breadcrumbs that fit in `crashHandlerLimit`, oldest first, as one JSON array.
+    /// Built in one allocation of the exact size. Call on `queue`.
+    private func makeString(_ text: KeyPath<Entry, String?>) -> String {
+        let fragments = entries.compactMap { $0[keyPath: text] }
+        var start = fragments.endIndex
+        var size = 1 // "]"
+        while start > 0, size + fragments[start - 1].utf8.count + 1 <= crashHandlerLimit { // +1: "[" or ","
+            start -= 1
+            size += fragments[start].utf8.count + 1
         }
-        guard !resultArray.isEmpty,
-              JSONSerialization.isValidJSONObject(resultArray),
-              let data = try? JSONSerialization.data(withJSONObject: resultArray),
-              let json = String(data: data, encoding: .utf8)
-        else { return "" }
+        guard start < fragments.endIndex else { return "" }
+        var result = ""
+        result.reserveCapacity(size)
+        for fragment in fragments[start...] {
+            result.append(result.isEmpty ? "[" : ",")
+            result.append(fragment)
+        }
+        result.append("]")
+        return result
+    }
 
-        return escaped ? json
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"") : json
+    /// The breadcrumb's JSON with its `data` keys moved to the top level (flat JSON stays as it is).
+    fileprivate static func flattenedJSON(from data: Data) -> String? {
+        guard let obj = try? JSONSerialization.jsonObject(with: data),
+              var dict = obj as? [String: Any]
+        else { return nil }
+        if let nested = dict.removeValue(forKey: BreadcrumbKeys.data.rawValue) as? [String: Any] {
+            dict.merge(nested) { _, new in new }
+        }
+        guard JSONSerialization.isValidJSONObject(dict),
+              let json = try? JSONSerialization.data(withJSONObject: dict)
+        else { return nil }
+        return String(data: json, encoding: .utf8)
+    }
+
+    fileprivate static func escaped(_ json: String) -> String {
+        json.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
     }
 }
 
