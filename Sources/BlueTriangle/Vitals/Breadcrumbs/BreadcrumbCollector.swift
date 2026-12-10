@@ -62,8 +62,9 @@ final class BreadcrumbCollector {
 
     func collect(_ breadcrumb: any BreadcrumbEvent) {
         queue.async {
-            guard let encoded = try? self.encoder.encode(breadcrumb),
-                  let fragment = Self.flattenedJSON(from: encoded)
+            // Encoded flat in one pass: never read back into dictionaries, so few allocations per breadcrumb.
+            guard let encoded = try? self.encoder.encode(FlatBreadcrumb(event: breadcrumb)),
+                  let fragment = String(data: encoded, encoding: .utf8)
             else { return }
             self.captures(event: breadcrumb, fragment: fragment, key: Self.mergeKey(for: breadcrumb))
             self.crashStringNeedsUpdate = true
@@ -250,7 +251,8 @@ final class BreadcrumbCollector {
         return result
     }
 
-    /// The breadcrumb's JSON with its `data` keys moved to the top level (flat JSON stays as it is).
+    /// A saved breadcrumb's JSON with its `data` keys moved to the top level (flat JSON stays as it is): for files
+    /// from older versions, which saved the nested format.
     /// With `limitingValues`, text values are also cut to their key's limit (see `BreadcrumbKeys.limited`).
     fileprivate static func flattenedJSON(from data: Data, limitingValues: Bool = false) -> String? {
         guard let obj = try? JSONSerialization.jsonObject(with: data),
@@ -274,6 +276,20 @@ final class BreadcrumbCollector {
     fileprivate static func escaped(_ json: String) -> String {
         json.replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
+    }
+}
+
+/// A breadcrumb as flat JSON: `timestamp`, `type` and its data values at the top level, each value cut to its limit.
+private struct FlatBreadcrumb: Encodable {
+    let event: any BreadcrumbEvent
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: BreadcrumbKeys.self)
+        try container.encode(event.timestamp, forKey: .timestamp)
+        try container.encode(event.type.rawValue, forKey: .type)
+        for (key, value) in event.data {
+            try container.encode(key.limited(value), forKey: key)
+        }
     }
 }
 

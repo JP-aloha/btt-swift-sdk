@@ -183,7 +183,7 @@ final class BreadcrumbCollectorTests: XCTestCase {
         let items = try (0..<2).map {
             try JSONSerialization.data(withJSONObject: ["type": "network.request", "timestamp": $0, "data": ["url": big]] as [String: Any])
         }
-        BreadcrumbDiskStore().save(items)   // over 500 KB in total
+        BreadcrumbDiskStore().save(items)   // over 200 KB in total
 
         XCTAssertEqual(BreadcrumbCollector(logger: LoggerMock()).breadcrumbsString(), "")
         XCTAssertNil(BreadcrumbDiskStore().load(), "the file is gone")

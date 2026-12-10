@@ -46,9 +46,9 @@ enum Constants {
             static let maxValueLength = 100
             /// Most UTF-8 bytes a breadcrumb URL keeps; anything after is cut off.
             static let maxURLLength = 200
-            /// Largest saved breadcrumb file read at launch. With cut values a file stays far below this (150 breadcrumbs
-            /// of about 1 KB at most); a bigger one is from an older version without limits and is deleted unread.
-            static let maxDiskFileSize = 512_000 // 500 KB
+            /// Largest saved breadcrumb file read at launch. With cut values a file stays below this (150 breadcrumbs of
+            /// about 1 KB at most, usually well under 50 KB); a bigger one is from an older version and is deleted unread.
+            static let maxDiskFileSize = 204_800 // 200 KB
         }
     }
         
