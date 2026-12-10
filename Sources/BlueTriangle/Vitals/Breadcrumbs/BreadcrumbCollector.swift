@@ -100,7 +100,7 @@ final class BreadcrumbCollector {
     private func loadFromDisk() {
         guard let items = diskStore.load() else { return }
         entries = items.enumerated().compactMap { index, jsonData in
-            guard let fragment = Self.flattenedJSON(from: jsonData) else { return nil }
+            guard let fragment = Self.flattenedJSON(from: jsonData, limitingValues: true) else { return nil }
             return Entry(event: PlaceholderBreadcrumb(), fragment: fragment, key: "\(index)", count: 1, firstTimestamp: 0, lastTimestamp: 0, isMergeCandidate: false)
         }
         logger.debug("BlueTriangle:BreadcrumbCollector - Loaded \(self.entries.count) breadcrumbs from disk")
@@ -238,12 +238,19 @@ final class BreadcrumbCollector {
     }
 
     /// The breadcrumb's JSON with its `data` keys moved to the top level (flat JSON stays as it is).
-    fileprivate static func flattenedJSON(from data: Data) -> String? {
+    /// With `limitingValues`, text values are also cut to their key's limit (see `BreadcrumbKeys.limited`).
+    fileprivate static func flattenedJSON(from data: Data, limitingValues: Bool = false) -> String? {
         guard let obj = try? JSONSerialization.jsonObject(with: data),
               var dict = obj as? [String: Any]
         else { return nil }
         if let nested = dict.removeValue(forKey: BreadcrumbKeys.data.rawValue) as? [String: Any] {
             dict.merge(nested) { _, new in new }
+        }
+        if limitingValues {
+            for (key, value) in dict {
+                guard let text = value as? String else { continue }
+                dict[key] = (BreadcrumbKeys(rawValue: key) ?? .data).limited(text)
+            }
         }
         guard JSONSerialization.isValidJSONObject(dict),
               let json = try? JSONSerialization.data(withJSONObject: dict)

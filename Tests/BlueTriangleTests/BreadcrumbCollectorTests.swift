@@ -126,6 +126,22 @@ final class BreadcrumbCollectorTests: XCTestCase {
         clearDisk()
     }
 
+    func testLongValuesInOldDiskFileAreCutWhenLoaded() throws {
+        let longURL = "https://example.com/" + String(repeating: "u", count: 500)
+        let longName = String(repeating: "n", count: 500)
+        let nested: [String: Any] = ["type": "network.request", "timestamp": 1_000,
+                                     "data": ["url": longURL, "className": longName, "method": "GET"]]
+        BreadcrumbDiskStore().save([try JSONSerialization.data(withJSONObject: nested)])
+
+        let item = try XCTUnwrap(try objects(BreadcrumbCollector(logger: LoggerMock()).breadcrumbsString()).first)
+        XCTAssertEqual(item["url"] as? String, BreadcrumbKeys.url.limited(longURL))
+        XCTAssertEqual((item["url"] as? String)?.count, Constants.Breadcrums.Default.maxURLLength)
+        XCTAssertEqual(item["className"] as? String, String(repeating: "n", count: 97) + "...")
+        XCTAssertEqual(item["method"] as? String, "GET")
+        XCTAssertEqual(item["timestamp"] as? Int, 1_000)   // numbers are not touched
+        clearDisk()
+    }
+
     func testRepeatedSwiftUIScreenMergesIntoOneWithCount() throws {
         (0..<5).forEach {
             collector.collect(UILifecycleEvent(timestamp: Millisecond(10_000 + $0), event: "onAppear", className: "HomeView"))
