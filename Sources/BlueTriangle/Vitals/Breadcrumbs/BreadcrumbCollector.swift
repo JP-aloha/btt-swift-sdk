@@ -291,8 +291,15 @@ final class BreadcrumbDiskStore {
         }
     }
 
+    /// The saved breadcrumbs. A file over `maxDiskFileSize` (only an older version could write one) is deleted
+    /// without being read, so a huge file can't use up memory at launch.
     func load() -> [Data]? {
         queue.sync {
+            let size = (try? FileManager.default.attributesOfItem(atPath: Self.fileURL.path)[.size] as? NSNumber)?.intValue ?? 0
+            if size > Constants.Breadcrums.Default.maxDiskFileSize {
+                try? FileManager.default.removeItem(at: Self.fileURL)
+                return nil
+            }
             guard let data = try? Data(contentsOf: Self.fileURL) else { return nil }
             return try? PropertyListDecoder().decode([Data].self, from: data)
         }

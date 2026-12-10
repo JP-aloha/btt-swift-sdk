@@ -178,6 +178,17 @@ final class BreadcrumbCollectorTests: XCTestCase {
         XCTAssertEqual(loaded.last?["timestamp"] as? Int, capacity + 49)
     }
 
+    func testTooBigDiskFileIsDeletedWithoutLoading() throws {
+        let big = String(repeating: "u", count: 600_000)   // an older version kept values whole
+        let items = try (0..<2).map {
+            try JSONSerialization.data(withJSONObject: ["type": "network.request", "timestamp": $0, "data": ["url": big]] as [String: Any])
+        }
+        BreadcrumbDiskStore().save(items)   // over 500 KB in total
+
+        XCTAssertEqual(BreadcrumbCollector(logger: LoggerMock()).breadcrumbsString(), "")
+        XCTAssertNil(BreadcrumbDiskStore().load(), "the file is gone")
+    }
+
     func testSavedBreadcrumbsGoToTheCrashHandlerAtLaunch() throws {
         let saved = try (0..<3).map {
             try JSONSerialization.data(withJSONObject: ["type": "app.lifecycle", "timestamp": $0, "event": "say \"hi\""] as [String: Any])

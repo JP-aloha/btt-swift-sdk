@@ -1,6 +1,6 @@
 # Blue Triangle 3.16.1, Latest
 ### New Features & Improvements
-- Fixed a possible out-of-memory crash (NSMallocException) when recording breadcrumbs.
+- Fixed a possible NSMallocException crash when recording breadcrumbs.
 
 # Blue Triangle 3.16.0, Nov 3 2026
 ### New Features & Improvements
