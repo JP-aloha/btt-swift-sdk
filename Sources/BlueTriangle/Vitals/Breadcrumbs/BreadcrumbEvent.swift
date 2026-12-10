@@ -37,12 +37,21 @@ enum BreadcrumbType: String, Codable {
 }
 
 extension BreadcrumbKeys {
-    /// The value cut to its key's limit (200 characters for a URL, 100 for anything else), keeping the start
-    /// and ending in "..." when cut. The result is never longer than the limit.
+    /// The value cut to its key's limit in UTF-8 bytes (200 for a URL, 100 for anything else), keeping the
+    /// start and ending in "..." when cut. Cuts only between whole characters, and the result is never
+    /// over the limit, however many bytes one character holds.
     func limited(_ value: String) -> String {
         let limit = self == .url ? Constants.Breadcrums.Default.maxURLLength : Constants.Breadcrums.Default.maxValueLength
-        guard value.count > limit else { return value }
-        return value.prefix(limit - Self.truncationMark.count) + Self.truncationMark
+        guard value.utf8.count > limit else { return value }
+        let room = limit - Self.truncationMark.utf8.count
+        var bytes = 0
+        var end = value.startIndex
+        for character in value {
+            bytes += character.utf8.count
+            if bytes > room { break }
+            end = value.index(after: end)
+        }
+        return value[..<end] + Self.truncationMark
     }
 
     static let truncationMark = "..."

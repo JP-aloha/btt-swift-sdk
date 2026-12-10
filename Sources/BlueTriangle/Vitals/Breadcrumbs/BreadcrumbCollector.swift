@@ -9,20 +9,16 @@ import Foundation
 import AppEventLogger
 #endif
 
-// MARK: - Placeholder (event slot only for breadcrumbs loaded from disk)
-private struct PlaceholderBreadcrumb: BreadcrumbEvent {
-    var timestamp: Millisecond = 0
-    var type: BreadcrumbType = .userEvent
-    var data: [BreadcrumbKeys: String] = [:]
-}
-
 // MARK: - BreadcrumbCollector
 final class BreadcrumbCollector {
 
-    /// One breadcrumb. Only its two strings are kept: `fragment` (flat JSON, for reports and disk)
-    /// and `escapedFragment` (for the native crash handler).
+    /// One breadcrumb: its two strings, `fragment` (flat JSON, for reports and disk) and `escapedFragment`
+    /// (for the native crash handler), plus the few short fields merging needs. All values are already cut
+    /// to their limits, so an entry stays small whatever the app sends.
     private struct Entry {
-        var event: any BreadcrumbEvent
+        /// `nil` for breadcrumbs loaded from disk: they are never merged with new ones.
+        let type: BreadcrumbType?
+        let targetClass: String?
         let key: String
         var count: Int
         var firstTimestamp: Millisecond
@@ -31,9 +27,10 @@ final class BreadcrumbCollector {
         let fragment: String?
         let escapedFragment: String?
 
-        init(event: any BreadcrumbEvent, fragment: String?, key: String, count: Int,
+        init(event: (any BreadcrumbEvent)?, fragment: String?, key: String, count: Int,
              firstTimestamp: Millisecond, lastTimestamp: Millisecond, isMergeCandidate: Bool) {
-            self.event = event
+            self.type = event?.type
+            self.targetClass = event?.data[.targetClass].map(BreadcrumbKeys.targetClass.limited)
             self.key = key
             self.count = count
             self.firstTimestamp = firstTimestamp
@@ -77,10 +74,6 @@ final class BreadcrumbCollector {
         }
     }
 
-    func breadrumbs() -> [any BreadcrumbEvent] {
-        queue.sync { entries.map { $0.event } }
-    }
-
     /// The breadcrumbs sent in reports (ANR, memory warning, network error, crash, MetricKit):
     /// the newest ones that fit the same limit as the crash handler.
     func breadcrumbsString() -> String {
@@ -90,18 +83,28 @@ final class BreadcrumbCollector {
     func clear() {
         queue.sync {
             entries.removeAll()
+            crashStringNeedsUpdate = false
+            SignalHandler.setBreadcrumbs("[]") // an empty string is ignored there, so the old list would stay
         }
     }
 
+    /// Saves every breadcrumb, including those still queued: the save runs on `queue` after them. Called on the
+    /// main thread when the app goes to the background or is closing, so it never waits for the queue.
     func saveBreadcrumbsToDisk() {
-        queue.sync { diskStore.save(entries.compactMap { $0.fragment.map { Data($0.utf8) } }) }
+        // Higher priority so the breadcrumbs queued ahead of the save are processed quickly too.
+        queue.async(qos: .userInitiated, flags: .enforceQoS) {
+            self.diskStore.save(self.entries.compactMap { $0.fragment.map { Data($0.utf8) } })
+        }
     }
 
     private func loadFromDisk() {
         guard let items = diskStore.load() else { return }
         entries = items.enumerated().compactMap { index, jsonData in
             guard let fragment = Self.flattenedJSON(from: jsonData, limitingValues: true) else { return nil }
-            return Entry(event: PlaceholderBreadcrumb(), fragment: fragment, key: "\(index)", count: 1, firstTimestamp: 0, lastTimestamp: 0, isMergeCandidate: false)
+            return Entry(event: nil, fragment: fragment, key: "\(index)", count: 1, firstTimestamp: 0, lastTimestamp: 0, isMergeCandidate: false)
+        }
+        if entries.count > maxItems {
+            entries.removeFirst(entries.count - maxItems)
         }
         logger.debug("BlueTriangle:BreadcrumbCollector - Loaded \(self.entries.count) breadcrumbs from disk")
     }
@@ -139,8 +142,8 @@ final class BreadcrumbCollector {
     private func captures(event: any BreadcrumbEvent, fragment: String, key: String) {
         if event.type == .userEvent,
            let last = entries.last,
-           last.event.type == .userEvent,
-           last.event.data[.targetClass] == event.data[.targetClass] {
+           last.type == .userEvent,
+           last.targetClass == event.data[.targetClass].map(BreadcrumbKeys.targetClass.limited) {
             entries[entries.count - 1] = Entry(event: event, fragment: fragment, key: key, count: 1, firstTimestamp: event.timestamp, lastTimestamp: event.timestamp, isMergeCandidate: false)
             return
         }
@@ -180,7 +183,7 @@ final class BreadcrumbCollector {
     private static func mergeKey(for breadcrumb: any BreadcrumbEvent) -> String {
         let sortedData = breadcrumb.data
             .sorted { $0.key.rawValue < $1.key.rawValue }
-            .map { "\($0.key.rawValue)=\($0.value)" }
+            .map { "\($0.key.rawValue)=\($0.key.limited($0.value))" }
             .joined(separator: "&")
         return "\(breadcrumb.type.rawValue)|\(sortedData)"
     }
@@ -216,20 +219,23 @@ final class BreadcrumbCollector {
         return result
     }
 
-    /// The newest breadcrumbs that fit in `crashHandlerLimit`, oldest first, as one JSON array.
-    /// Built in one allocation of the exact size. Call on `queue`.
+    /// The newest breadcrumbs that fit in `crashHandlerLimit`, oldest first, as one JSON array. A breadcrumb
+    /// too big to ever fit is skipped. Built in one allocation of the exact size. Call on `queue`.
     private func makeString(_ text: KeyPath<Entry, String?>) -> String {
-        let fragments = entries.compactMap { $0[keyPath: text] }
-        var start = fragments.endIndex
+        var picked: [String] = []
         var size = 1 // "]"
-        while start > 0, size + fragments[start - 1].utf8.count + 1 <= crashHandlerLimit { // +1: "[" or ","
-            start -= 1
-            size += fragments[start].utf8.count + 1
+        for entry in entries.reversed() {
+            guard let fragment = entry[keyPath: text] else { continue }
+            let added = fragment.utf8.count + 1 // "[" or ","
+            if added + 1 > crashHandlerLimit { continue } // can never fit: skip it
+            if size + added > crashHandlerLimit { break } // full
+            picked.append(fragment)
+            size += added
         }
-        guard start < fragments.endIndex else { return "" }
+        guard !picked.isEmpty else { return "" }
         var result = ""
         result.reserveCapacity(size)
-        for fragment in fragments[start...] {
+        for fragment in picked.reversed() {
             result.append(result.isEmpty ? "[" : ",")
             result.append(fragment)
         }
