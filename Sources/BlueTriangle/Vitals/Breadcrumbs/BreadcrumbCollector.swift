@@ -52,9 +52,11 @@ final class BreadcrumbCollector {
     private let encoder = JSONEncoder()
     private let logger: Logging
     private let diskStore = BreadcrumbDiskStore()
+    private let setCrashBreadcrumbs: (String) -> Void
 
-    init(logger: Logging) {
+    init(logger: Logging, setCrashBreadcrumbs: @escaping (String) -> Void = { SignalHandler.setBreadcrumbs($0) }) {
         self.logger = logger
+        self.setCrashBreadcrumbs = setCrashBreadcrumbs
         loadFromDisk()
     }
 
@@ -69,7 +71,7 @@ final class BreadcrumbCollector {
             self.queue.async {
                 guard self.crashStringNeedsUpdate else { return }
                 self.crashStringNeedsUpdate = false
-                SignalHandler.setBreadcrumbs(self.makeString(\Entry.escapedFragment))
+                self.setCrashBreadcrumbs(self.makeString(\Entry.escapedFragment))
             }
         }
     }
@@ -84,7 +86,7 @@ final class BreadcrumbCollector {
         queue.sync {
             entries.removeAll()
             crashStringNeedsUpdate = false
-            SignalHandler.setBreadcrumbs("[]") // an empty string is ignored there, so the old list would stay
+            setCrashBreadcrumbs("[]") // an empty string is ignored there, so the old list would stay
         }
     }
 
@@ -105,6 +107,11 @@ final class BreadcrumbCollector {
         }
         if entries.count > maxItems {
             entries.removeFirst(entries.count - maxItems)
+        }
+        // The crash handler gets the saved breadcrumbs now, so a crash before the first new breadcrumb still has them.
+        let crashString = makeString(\Entry.escapedFragment)
+        if !crashString.isEmpty {
+            setCrashBreadcrumbs(crashString)
         }
         logger.debug("BlueTriangle:BreadcrumbCollector - Loaded \(self.entries.count) breadcrumbs from disk")
     }

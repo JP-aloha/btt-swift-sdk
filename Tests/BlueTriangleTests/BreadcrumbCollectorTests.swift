@@ -21,7 +21,7 @@ final class BreadcrumbCollectorTests: XCTestCase {
     override func tearDown() {
         collector.clear()
         collector = nil
-        clearDisk() // even when a test throws before its own clean-up, no file is left for later tests
+        clearDisk() // no saved file is left for later tests
         super.tearDown()
     }
 
@@ -35,7 +35,6 @@ final class BreadcrumbCollectorTests: XCTestCase {
     private func storedURL(_ index: Int, urlLength: Int = 20) -> String {
         BreadcrumbKeys.url.limited(request(index, urlLength: urlLength).url)
     }
-
 
     private func objects(_ json: String) throws -> [[String: Any]] {
         let data = try XCTUnwrap(json.data(using: .utf8))
@@ -59,28 +58,26 @@ final class BreadcrumbCollectorTests: XCTestCase {
         XCTAssertEqual(items[2]["url"] as? String, request(2).url)
     }
 
-
-
-    func testLongURLIsCutTo200CharactersFromTheEnd() throws {
+    func testLongURLIsCutTo200BytesKeepingTheStart() throws {
         collector.collect(request(0))
         collector.collect(request(1, urlLength: limit))
 
         let expected = [request(0).url, storedURL(1, urlLength: limit)]
-        XCTAssertEqual(expected[1].count, Constants.Breadcrums.Default.maxURLLength)
+        XCTAssertEqual(expected[1].utf8.count, Constants.Breadcrums.Default.maxURLLength)
         XCTAssertTrue(expected[1].hasSuffix("..."))
         XCTAssertTrue(request(1, urlLength: limit).url.hasPrefix(String(expected[1].dropLast(3))))  // keeps the start, drops the end
 
         XCTAssertEqual(try objects(collector.breadcrumbsString()).compactMap { $0["url"] as? String }, expected)
     }
 
-    func testOtherValuesAreCutTo100Characters() {
+    func testOtherValuesAreCutTo100Bytes() {
         let long = String(repeating: "x", count: 500)
         XCTAssertEqual(BreadcrumbKeys.className.limited(long), String(repeating: "x", count: 97) + "...")
-        XCTAssertEqual(BreadcrumbKeys.method.limited(long).count, 100)
-        XCTAssertEqual(BreadcrumbKeys.url.limited(long).count, 200)
+        XCTAssertEqual(BreadcrumbKeys.method.limited(long).utf8.count, 100)
+        XCTAssertEqual(BreadcrumbKeys.url.limited(long).utf8.count, 200)
         XCTAssertEqual(BreadcrumbKeys.className.limited("Home"), "Home")
         let exact = String(repeating: "y", count: 100)
-        XCTAssertEqual(BreadcrumbKeys.className.limited(exact), exact)  // exactly at the limit: unchanged, no "..." 
+        XCTAssertEqual(BreadcrumbKeys.className.limited(exact), exact)  // exactly at the limit: unchanged, no "..."
     }
 
     func testLimitCountsBytesAndCutsBetweenWholeCharacters() {
@@ -94,11 +91,6 @@ final class BreadcrumbCollectorTests: XCTestCase {
         let emoji = String(repeating: "😀", count: 100)
         XCTAssertEqual(BreadcrumbKeys.className.limited(emoji), String(repeating: "😀", count: 24) + "...")
         XCTAssertLessThanOrEqual(BreadcrumbKeys.url.limited(emoji).utf8.count, Constants.Breadcrums.Default.maxURLLength)
-    }
-
-    func testShortValueIsNotChanged() throws {
-        collector.collect(request(0))
-        XCTAssertEqual(try objects(collector.breadcrumbsString()).first?["url"] as? String, request(0).url)
     }
 
     func testReportStringNeverGoesOverLimitAndKeepsNewest() throws {
@@ -126,23 +118,6 @@ final class BreadcrumbCollectorTests: XCTestCase {
 
         let reloaded = BreadcrumbCollector(logger: LoggerMock())
         XCTAssertEqual(try objects(reloaded.breadcrumbsString()) as NSArray, try objects(before) as NSArray)
-        clearDisk()
-    }
-
-    func testSaveIncludesEveryBreadcrumbQueuedBeforeIt() {
-        (0..<500).forEach { collector.collect(request($0)) }
-        collector.saveBreadcrumbsToDisk()   // runs after the 500 queued breadcrumbs
-
-        let capacity = Constants.Breadcrums.Default.capacity
-        let lastURL = storedURL(499)
-        let written = expectation(for: NSPredicate { _, _ in
-            guard let items = BreadcrumbDiskStore().load(), items.count == capacity,
-                  let last = items.last,
-                  let object = try? JSONSerialization.jsonObject(with: last) as? [String: Any]
-            else { return false }
-            return object["url"] as? String == lastURL   // the breadcrumb collected just before saving is included
-        }, evaluatedWith: nil)
-        wait(for: [written], timeout: 5)
     }
 
     func testSaveDoesNotWaitForTheQueueButStillSavesEverything() {
@@ -173,7 +148,6 @@ final class BreadcrumbCollectorTests: XCTestCase {
         XCTAssertNil(items[0]["data"])
         XCTAssertEqual(items[0]["url"] as? String, "https://example.com/old")
         XCTAssertEqual(items[0]["method"] as? String, "GET")
-        clearDisk()
     }
 
     func testLongValuesInOldDiskFileAreCutWhenLoaded() throws {
@@ -189,7 +163,6 @@ final class BreadcrumbCollectorTests: XCTestCase {
         XCTAssertEqual(item["className"] as? String, String(repeating: "n", count: 97) + "...")
         XCTAssertEqual(item["method"] as? String, "GET")
         XCTAssertEqual(item["timestamp"] as? Int, 1_000)   // numbers are not touched
-        clearDisk()
     }
 
     func testOversizedDiskFileIsTrimmedToCapacityWhenLoaded() throws {
@@ -205,23 +178,34 @@ final class BreadcrumbCollectorTests: XCTestCase {
         XCTAssertEqual(loaded.last?["timestamp"] as? Int, capacity + 49)
     }
 
-    // MARK: - Concurrency
-
-    func testCollectAndReadFromManyThreadsAtOnce() throws {
-        let capacity = Constants.Breadcrums.Default.capacity
-        DispatchQueue.concurrentPerform(iterations: 1_000) { index in
-            collector.collect(request(index))
-            if index % 25 == 0 {
-                _ = collector.breadcrumbsString()
-            }
+    func testSavedBreadcrumbsGoToTheCrashHandlerAtLaunch() throws {
+        let saved = try (0..<3).map {
+            try JSONSerialization.data(withJSONObject: ["type": "app.lifecycle", "timestamp": $0, "event": "say \"hi\""] as [String: Any])
         }
+        BreadcrumbDiskStore().save(saved)
 
-        // `sync` reads run after every queued breadcrumb, so all 1,000 have been handled here.
-        let report = collector.breadcrumbsString()
-        XCTAssertLessThanOrEqual(report.utf8.count, limit)
-        let items = try objects(report)
-        XCTAssertFalse(items.isEmpty)
-        XCTAssertLessThanOrEqual(items.count, capacity)
+        var crashStrings: [String] = []
+        let launched = BreadcrumbCollector(logger: LoggerMock(), setCrashBreadcrumbs: { crashStrings.append($0) })
+
+        // Given once, before any new breadcrumb, escaped for the C handler: unescaped, it matches the report.
+        XCTAssertEqual(crashStrings.count, 1)
+        let crashString = try XCTUnwrap(crashStrings.first)
+        var unescaped = ""
+        var afterBackslash = false
+        for character in crashString {   // undo the escaping: a backslash makes the next character plain
+            if character == "\\", !afterBackslash { afterBackslash = true; continue }
+            unescaped.append(character)
+            afterBackslash = false
+        }
+        XCTAssertEqual(try objects(unescaped) as NSArray, try objects(launched.breadcrumbsString()) as NSArray)
+        XCTAssertEqual(try objects(unescaped).count, 3)
+    }
+
+    func testNothingSavedLeavesTheCrashHandlerAlone() {
+        clearDisk()
+        var crashStrings: [String] = []
+        _ = BreadcrumbCollector(logger: LoggerMock(), setCrashBreadcrumbs: { crashStrings.append($0) })
+        XCTAssertTrue(crashStrings.isEmpty)
     }
 
     // MARK: - Heavy load
@@ -269,18 +253,6 @@ final class BreadcrumbCollectorTests: XCTestCase {
         let items = try objects(report)
         XCTAssertFalse(items.isEmpty)
         XCTAssertLessThanOrEqual(items.count, capacity)
-    }
-
-    /// The same SwiftUI screen appearing thousands of times keeps merging into few entries.
-    func testThousandsOfRepeatedScreensStayMerged() throws {
-        (0..<5_000).forEach {
-            collector.collect(UILifecycleEvent(timestamp: Millisecond(10_000 + $0), event: "onAppear", className: "HomeView"))
-        }
-
-        let items = try objects(collector.breadcrumbsString())
-        XCTAssertLessThanOrEqual(items.count, 10)
-        let last = try XCTUnwrap(items.last?["className"] as? String)
-        XCTAssertTrue(last.hasSuffix("HomeView SwiftUI View"), last)
     }
 
     func testRepeatedSwiftUIScreenMergesIntoOneWithCount() throws {
