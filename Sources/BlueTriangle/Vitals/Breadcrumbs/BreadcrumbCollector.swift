@@ -91,13 +91,8 @@ final class BreadcrumbCollector {
         }
     }
 
-    /// Saves every breadcrumb, including those still queued: the save runs on `queue` after them. Called on the
-    /// main thread when the app goes to the background or is closing, so it never waits for the queue.
     func saveBreadcrumbsToDisk() {
-        // Higher priority so the breadcrumbs queued ahead of the save are processed quickly too.
-        queue.async(qos: .userInitiated, flags: .enforceQoS) {
-            self.diskStore.save(self.entries.compactMap { $0.fragment.map { Data($0.utf8) } })
-        }
+        queue.sync { diskStore.save(entries.compactMap { $0.fragment.map { Data($0.utf8) } }) }
     }
 
     private func loadFromDisk() {

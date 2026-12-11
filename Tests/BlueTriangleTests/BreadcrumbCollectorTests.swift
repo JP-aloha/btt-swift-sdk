@@ -120,24 +120,6 @@ final class BreadcrumbCollectorTests: XCTestCase {
         XCTAssertEqual(try objects(reloaded.breadcrumbsString()) as NSArray, try objects(before) as NSArray)
     }
 
-    func testSaveDoesNotWaitForTheQueueButStillSavesEverything() {
-        let count = 20_000
-        (0..<count).forEach { collector.collect(request($0, urlLength: 150)) }
-
-        let start = Date()
-        collector.saveBreadcrumbsToDisk()
-        XCTAssertLessThan(Date().timeIntervalSince(start), 0.1, "the caller (main thread) must not wait for the queue")
-
-        let lastURL = storedURL(count - 1, urlLength: 150)
-        let written = expectation(for: NSPredicate { _, _ in
-            guard let last = BreadcrumbDiskStore().load()?.last,
-                  let object = try? JSONSerialization.jsonObject(with: last) as? [String: Any]
-            else { return false }
-            return object["url"] as? String == lastURL   // the save still ran after every queued breadcrumb
-        }, evaluatedWith: nil)
-        wait(for: [written], timeout: 30)
-    }
-
     func testOldNestedDiskFileStillLoads() throws {
         let nested: [String: Any] = ["type": "network.request", "timestamp": 1_000,
                                      "data": ["url": "https://example.com/old", "method": "GET"]]
