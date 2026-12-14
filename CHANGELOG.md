@@ -1,4 +1,8 @@
-# Blue Triangle 3.16.0, Latest
+# Blue Triangle 3.16.1, Latest
+### New Features & Improvements
+- Fixed a possible NSMallocException crash when recording breadcrumbs.
+
+# Blue Triangle 3.16.0, Nov 3 2026
 ### New Features & Improvements
 - Added MetricKit integration to capture and report crash, hang, CPU, disk write, and slow launch diagnostics.
 - Improved crash and error reporting with structured stack traces for MetricKit crashes and diagnostics.

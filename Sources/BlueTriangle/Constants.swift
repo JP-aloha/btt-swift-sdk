@@ -40,6 +40,15 @@ enum Constants {
         
         enum Default {
             static let capacity = 150
+            /// Bytes of breadcrumbs the native crash handler keeps (`MAX_BREADCRUMB_LENGTH` in SignalHandler.m).
+            static let crashHandlerLimit = 16384
+            /// Most UTF-8 bytes a breadcrumb value keeps; anything after is cut off.
+            static let maxValueLength = 100
+            /// Most UTF-8 bytes a breadcrumb URL keeps; anything after is cut off.
+            static let maxURLLength = 200
+            /// Largest saved breadcrumb file read at launch. With cut values a file stays below this (150 breadcrumbs of
+            /// about 1 KB at most, usually well under 50 KB); a bigger one is from an older version and is deleted unread.
+            static let maxDiskFileSize = 204_800 // 200 KB
         }
     }
         
