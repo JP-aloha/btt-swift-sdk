@@ -1,4 +1,4 @@
-# Blue Triangle 3.16.1 Latest
+# Blue Triangle 3.16.2, Latest
 ### New Features & Improvements
 - Added purchase confirmation de-duplication so a repeated order (same order number within ±1 hour in a session) is not counted as revenue twice.
 - Added `onConfigurationChanged` so the React Native SDK uses the same remote config and sampling decisions as the native SDK.
@@ -7,6 +7,11 @@
 - Added `symbolType` to MetricKit stack traces so crashes are symbolicated correctly.
 - MetricKit hang, slow launch, excessive CPU and disk write reports now send the same JSON stack trace as crashes.
 - Fixed the ANR message so it reads clearly: "Potential ANR Detected. A task blocked the main thread for 5.0 seconds.
+
+# Blue Triangle 3.16.1, Dec 11 2026
+### New Features & Improvements
+- Fixed a possible NSMallocException crash when recording breadcrumbs.
+
 
 # Blue Triangle 3.16.0, Nov 3 2026
 ### New Features and Bug Fixes
