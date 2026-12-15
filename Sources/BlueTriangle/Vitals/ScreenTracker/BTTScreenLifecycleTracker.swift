@@ -41,11 +41,90 @@ public class BTTScreenLifecycleTracker : BTScreenLifecycleTracker{
     private static let lastPageLock = NSLock()
     typealias LastPage = (name: String, segment: String, pageType: String)
     private static var _lastPage: LastPage?
+    /// When `_lastPage` appeared (ms since 1970).
+    private static var _lastPageShownAt: Millisecond = 0
     static var lastPage: LastPage? { lastPageLock.sync { _lastPage } }
 
-    /// Last screen saved by the previous run (on background), for next-launch MetricKit reports.
-    static let previousRunLastPage: LastPage? = UserDefaultsUtility.getData(type: [String].self, forKey: .lastScreenPage)
-        .flatMap { $0.count == 3 ? ($0[0], $0[1], $0[2]) : nil }
+    /// When this process started (ms since 1970), saved with each page so a record is tied to its run.
+    /// The process start, not `configure` time, so diagnostics from early in this run count as this run's.
+    static let runStartedAt: Millisecond = processStartTime() ?? Date().timeIntervalSince1970.milliseconds
+
+    private static func processStartTime() -> Millisecond? {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&mib, u_int(mib.count), &info, &size, nil, 0) == 0 else { return nil }
+        let start = info.kp_proc.p_starttime
+        guard start.tv_sec > 0 else { return nil }
+        return Millisecond(start.tv_sec) * 1000 + Millisecond(start.tv_usec) / 1000
+    }
+
+    /// The last screen the previous run saved, for next-launch MetricKit reports. Taken once per run and
+    /// then deleted, so it can never be used by a later run. Records saved by older SDK versions are ignored.
+    private static let previousRunLastPageRecord: [String]? = {
+        let record = UserDefaultsUtility.getData(type: [String].self, forKey: .lastScreenPage)
+        UserDefaultsUtility.removeData(key: .lastScreenPage)
+        return record
+    }()
+
+    /// Takes the previous run's last-page record. Called at configure, before this run can save a page.
+    static func beginRun() {
+        _ = previousRunLastPageRecord
+    }
+
+    /// The previous run's last screen for a diagnostic whose payload covers `window` (ms since 1970), or nil.
+    static func previousRunLastPage(within window: ClosedRange<Millisecond>) -> LastPage? {
+        page(fromRecord: previousRunLastPageRecord, within: window, currentRunStartedAt: runStartedAt)
+    }
+
+    /// Reads a saved `[name, segment, pageType, savedAt, runStartedAt]` record. The page is used only when the
+    /// diagnostic happened during that run: its window starts after that run started and ends before this run
+    /// started, and the page was saved before the window ends. Otherwise - this run, an older run, a run that
+    /// crashed before showing any screen, a 24-hour window spanning several runs, a malformed or older-format
+    /// record - nil.
+    static func page(fromRecord record: [String]?, within window: ClosedRange<Millisecond>,
+                     currentRunStartedAt: Millisecond) -> LastPage? {
+        guard let record, record.count == 5,
+              let savedAt = Millisecond(record[3]), let runStartedAt = Millisecond(record[4]) else { return nil }
+        let tolerance = PendingCrashRecordStore.crashTimeTolerance
+        guard window.lowerBound >= runStartedAt - tolerance,
+              window.upperBound <= currentRunStartedAt + tolerance,
+              savedAt <= window.upperBound + tolerance else { return nil }
+        return (record[0], record[1], record[2])
+    }
+
+    static func makeRecord(_ page: LastPage, savedAt: Millisecond, runStartedAt: Millisecond) -> [String] {
+        [page.name, page.segment, page.pageType, String(savedAt), String(runStartedAt)]
+    }
+
+    /// Sets the current last page, in memory only. Returns true if it differs from the previous one, in which
+    /// case its shown time is updated; the same screen loading/appearing again keeps the first shown time.
+    @discardableResult
+    static func updateLastPage(_ page: LastPage, shownAt: Millisecond = Date().timeIntervalSince1970.milliseconds) -> Bool {
+        lastPageLock.sync {
+            guard _lastPage.map({ $0 != page }) ?? true else { return false }
+            _lastPage = page
+            _lastPageShownAt = shownAt
+            return true
+        }
+    }
+
+    /// Saves the last page to disk. Only called when the app goes to the background or terminates, not on every
+    /// screen change, so SwiftUI views appearing while scrolling cost no disk writes. A run that crashes in the
+    /// foreground saves nothing, and its MetricKit report gets no page.
+    static func saveLastPage() {
+        beginRun() // take the previous run's record before overwriting it
+        guard let (page, shownAt) = lastPageLock.sync({ _lastPage.map { ($0, _lastPageShownAt) } }) else { return }
+        UserDefaults.standard.set(makeRecord(page, savedAt: shownAt, runStartedAt: runStartedAt),
+                                  forKey: UserDefaultsUtility.UserDefaultKeys.lastScreenPage.rawValue)
+    }
+
+    /// Deletes the page saved on background once the app is back in the foreground: the user may move to
+    /// another screen, and a crash there must not be reported with the screen saved earlier.
+    static func clearSavedLastPage() {
+        beginRun()
+        UserDefaults.standard.removeObject(forKey: UserDefaultsUtility.UserDefaultKeys.lastScreenPage.rawValue)
+    }
 
     internal init() {
         registerAppForegroundAndBackgroundNotification()
@@ -103,7 +182,7 @@ public class BTTScreenLifecycleTracker : BTScreenLifecycleTracker{
                 let pageType = BlueTriangle.pageType == Constants.defaultPageType ? Constants.SCREEN_TRACKING_PAGE_TYPE : BlueTriangle.pageType
                 SignalHandler.setTraficSegment(traficSegment)
                 SignalHandler.setPageType(pageType)
-                Self.lastPageLock.sync { Self._lastPage = (pageName, traficSegment, pageType) }
+                Self.updateLastPage((pageName, traficSegment, pageType))
             }
         }
     }
@@ -131,6 +210,7 @@ public class BTTScreenLifecycleTracker : BTScreenLifecycleTracker{
 #if os(iOS)
         NotificationCenter.default.addObserver(self, selector: #selector(appMovedToBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(appMovedToForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(appWillTerminate), name: UIApplication.willTerminateNotification, object: nil)
 #endif
     }
     
@@ -175,13 +255,17 @@ public class BTTScreenLifecycleTracker : BTScreenLifecycleTracker{
     }
     
     @objc private func appMovedToBackground() {
-        _ = Self.previousRunLastPage // read the previous run's page before overwriting it
-        if let page = Self.lastPage { UserDefaultsUtility.setData(value: [page.name, page.segment, page.pageType], key: .lastScreenPage) }
+        Self.saveLastPage()
         BlueTriangle.screenTracker?.stopActiveTimersWhenAppWentToBackground()
     }
     
     @objc private func appMovedToForeground() {
+        Self.clearSavedLastPage()
         BlueTriangle.screenTracker?.startInactiveTimersWhenAppCameToForeground()
+    }
+
+    @objc private func appWillTerminate() {
+        Self.saveLastPage()
     }
     
     func stop(){

@@ -138,12 +138,19 @@ private extension MXCallStackTreeJSON.Frame {
 
     /// Same line, without the leading frame index - for the structured stack trace's `fLine`,
     /// where the index is already its own `i` field and repeating it would be redundant.
-    /// `<binaryName> 0x<address, 16 hex digits> <binaryName> + <offset>`, single spaces, no padding.
     func formattedFrameLineWithoutIndex() -> String {
         let name = binaryName ?? "???"
         let addressHex = String(format: "0x%016llx", address ?? 0)
         let offset = offsetIntoBinaryTextSegment ?? 0
-        return "\(name) \(addressHex) \(name) + \(offset)"
+        return "\(name.paddedToColumn(binaryNameColumnWidth))\(addressHex) \(name) + \(offset)"
+    }
+}
+
+private let binaryNameColumnWidth = 31
+
+private extension String {
+    func paddedToColumn(_ width: Int) -> String {
+        count >= width ? self : self + String(repeating: " ", count: width - count)
     }
 }
 

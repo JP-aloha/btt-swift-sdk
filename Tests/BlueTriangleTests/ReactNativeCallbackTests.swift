@@ -9,9 +9,15 @@ import XCTest
 
 final class ReactNativeCallbackTests: XCTestCase {
 
+    override func setUp() {
+        super.setUp()
+        // No configuration left by an earlier test, so setting the callback replays nothing.
+        BlueTriangle.resetConfigurationCallback()
+    }
+
     override func tearDown() {
         BlueTriangle.setLogListener(nil)
-        BlueTriangle.onConfigurationChanged = nil
+        BlueTriangle.resetConfigurationCallback()
         super.tearDown()
     }
 
@@ -62,7 +68,7 @@ final class ReactNativeCallbackTests: XCTestCase {
 
         BlueTriangle.onConfigurationChanged = { config in
             XCTAssertTrue(Thread.isMainThread)
-            // Setting the callback may first replay an earlier configuration from another test.
+            // Another suite's SessionManager may send a tracking-on configuration meanwhile; ignore it.
             guard !config.enableAllTracking else { return }
             XCTAssertFalse(config.shouldNetworkCapture)
             XCTAssertFalse(config.shouldReportFatalErrors)
@@ -78,9 +84,11 @@ final class ReactNativeCallbackTests: XCTestCase {
     func testCallbackSetAfterTrackingDisabledGetsDisabledConfiguration() {
         BlueTriangle.notifyTrackingDisabled()
         let delivered = expectation(description: "configuration replayed")
+        delivered.assertForOverFulfill = false
 
         BlueTriangle.onConfigurationChanged = { config in
-            XCTAssertFalse(config.enableAllTracking)
+            // Another suite's SessionManager may send a tracking-on configuration meanwhile; ignore it.
+            guard !config.enableAllTracking else { return }
             delivered.fulfill()
         }
 

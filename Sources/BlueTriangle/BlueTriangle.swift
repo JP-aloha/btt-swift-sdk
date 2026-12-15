@@ -965,7 +965,8 @@ extension BlueTriangle {
         lock.sync {
             configure(configuration)
         }
-        
+
+        BTTScreenLifecycleTracker.beginRun()
         self.applyAllTrackerState()
         
         lock.sync {
@@ -1846,6 +1847,15 @@ extension BlueTriangle {
         }
         guard let callback else { return }
         DispatchQueue.main.async { callback(config) }
+    }
+
+    /// Clears the callback and the last configuration it would replay. For tests only.
+    internal static func resetConfigurationCallback() {
+        trackingLock.sync {
+            _onConfigurationChanged = nil
+            _lastConfiguration = nil
+            _lastConfigSession = nil
+        }
     }
 
     internal static func updateNetworkSampleRate(_ rate : Double) {

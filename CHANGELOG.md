@@ -6,15 +6,17 @@
 - Added `setLogListener(_:)` so native SDK logs can be shown in the React Native terminal.
 - Added `symbolType` to MetricKit stack traces so crashes are symbolicated correctly.
 - MetricKit hang, slow launch, excessive CPU and disk write reports now send the same JSON stack trace as crashes.
-- Fixed the ANR message so it reads clearly: "Potential ANR Detected. A task blocked the main thread for 5.0 seconds.
+- Fixed the ANR message so it reads clearly: "Potential ANR Detected. A task blocked the main thread for 5.0 seconds."
+- Errors raised while no timer is running (ANR, memory warning, network error, crash) now send the last screen's name instead of the default page name. MetricKit reports from an earlier run send that run's last screen when it can be matched to the report's time window.
+- A main-thread stall of exactly 750 ms now counts as a hang (previously only longer than 750 ms).
+- Time spent outside the app (Notification Center, Control Center, a system alert, the app switcher) is no longer counted as a hang.
 
 # Blue Triangle 3.16.1, Dec 11 2026
 ### New Features & Improvements
 - Fixed a possible NSMallocException crash when recording breadcrumbs.
 
-
 # Blue Triangle 3.16.0, Nov 3 2026
-### New Features and Bug Fixes
+### New Features & Improvements
 - Added MetricKit integration to capture and report crash, hang, CPU, disk write, and slow launch diagnostics.
 - Improved crash and error reporting with structured stack traces for MetricKit crashes and diagnostics.
 - Added UI responsiveness monitoring with screen-level hitch and hang tracking.

@@ -52,22 +52,22 @@ extension MetricKitWatchDog {
                     "totalCPUTime: \"\(measurementFormatter.string(from: $0.totalCPUTime))\"",
                     "totalSampledTime: \"\(measurementFormatter.string(from: $0.totalSampledTime))\""
                 ]
-                reportOrDefer($0, kind: .excessCPUUsage, summary: cpuExceptionSummary(for: $0), extraMetadataPairs: extraPairs, isLive: isLive, session: session, timeStampBegin: payload.timeStampBegin)
+                reportOrDefer($0, kind: .excessCPUUsage, summary: cpuExceptionSummary(for: $0), extraMetadataPairs: extraPairs, isLive: isLive, session: session, timeStampBegin: payload.timeStampBegin, timeStampEnd: payload.timeStampEnd)
             }
             payload.diskWriteExceptionDiagnostics?.forEach {
                 let extraPairs = ["writesCaused: \"\(measurementFormatter.string(from: $0.totalWritesCaused))\""]
-                reportOrDefer($0, kind: .heavyDiskWrite, summary: diskWriteSummary(for: $0), extraMetadataPairs: extraPairs, isLive: isLive, session: session, timeStampBegin: payload.timeStampBegin)
+                reportOrDefer($0, kind: .heavyDiskWrite, summary: diskWriteSummary(for: $0), extraMetadataPairs: extraPairs, isLive: isLive, session: session, timeStampBegin: payload.timeStampBegin, timeStampEnd: payload.timeStampEnd)
             }
             if #available(iOS 15.0, *) {
                 payload.hangDiagnostics?.forEach {
                     let extraPairs = ["hangDuration: \"\(measurementFormatter.string(from: $0.hangDuration))\""]
-                    reportOrDefer($0, kind: .hang, summary: hangSummary(for: $0), extraMetadataPairs: extraPairs, isLive: isLive, session: session, timeStampBegin: payload.timeStampBegin)
+                    reportOrDefer($0, kind: .hang, summary: hangSummary(for: $0), extraMetadataPairs: extraPairs, isLive: isLive, session: session, timeStampBegin: payload.timeStampBegin, timeStampEnd: payload.timeStampEnd)
                 }
             }
             if #available(iOS 16.0, *) {
                 payload.appLaunchDiagnostics?.forEach {
                     let extraPairs = ["launchDuration: \"\(measurementFormatter.string(from: $0.launchDuration))\""]
-                    reportOrDefer($0, kind: .slowLaunch, summary: appLaunchSummary(for: $0), extraMetadataPairs: extraPairs, isLive: isLive, session: session, timeStampBegin: payload.timeStampBegin)
+                    reportOrDefer($0, kind: .slowLaunch, summary: appLaunchSummary(for: $0), extraMetadataPairs: extraPairs, isLive: isLive, session: session, timeStampBegin: payload.timeStampBegin, timeStampEnd: payload.timeStampEnd)
                 }
             }
         }
@@ -164,8 +164,10 @@ extension MetricKitWatchDog {
                 await errorMetricStore.addCrash(id: timer.uuid, message: message, stackTrace: stackTrace, eMeta: eMeta, eIdentifier: crashLocation, breadcrumbs: BlueTriangle.breadcrumbManager?.breadcrumbs())
             }
         } else {
-            // A non-live diagnostic is from the previous run, so use the page that run saved.
-            let lastPage = isLive ? BTTScreenLifecycleTracker.lastPage : BTTScreenLifecycleTracker.previousRunLastPage
+            // A non-live diagnostic is from an earlier run: use the page that run saved, only if it matches this payload's window.
+            // The unwidened window: the page lookup adds its own tolerance.
+            let payloadWindow = timeStampBegin.timeIntervalSince1970.milliseconds...timeStampEnd.timeIntervalSince1970.milliseconds
+            let lastPage = isLive ? BTTScreenLifecycleTracker.lastPage : BTTScreenLifecycleTracker.previousRunLastPage(within: payloadWindow)
             uploadCrashReport(kind: .crash, sessionID: BlueTriangle.sessionID, message: message, stackTrace: stackTrace,
                               pageName: lastPage?.name, trafficSegment: lastPage?.segment, pageType: lastPage?.pageType,
                               breadcrumbs: BlueTriangle.breadcrumbManager?.breadcrumbs(),
@@ -219,7 +221,8 @@ extension MetricKitWatchDog {
         extraMetadataPairs: [String] = [],
         isLive: Bool,
         session: Session,
-        timeStampBegin: Date
+        timeStampBegin: Date,
+        timeStampEnd: Date
     ) {
         guard BlueTriangle.shouldReportNonFatalErrors else { return }
 
@@ -229,8 +232,9 @@ extension MetricKitWatchDog {
         let eMeta = eMetaString(diagnostic, extraPairs: extraMetadataPairs)
 
         guard isLive, let timer = BlueTriangle.recentTimer() else {
-            // A non-live diagnostic is from the previous run, so use the page that run saved.
-            let lastPage = isLive ? BTTScreenLifecycleTracker.lastPage : BTTScreenLifecycleTracker.previousRunLastPage
+            // A non-live diagnostic is from an earlier run: use the page that run saved, only if it matches this payload's window.
+            let window = timeStampBegin.timeIntervalSince1970.milliseconds...timeStampEnd.timeIntervalSince1970.milliseconds
+            let lastPage = isLive ? BTTScreenLifecycleTracker.lastPage : BTTScreenLifecycleTracker.previousRunLastPage(within: window)
             uploadCrashReport(kind: kind, sessionID: BlueTriangle.sessionID, message: message, stackTrace: stackTrace,
                               pageName: lastPage?.name, trafficSegment: lastPage?.segment, pageType: lastPage?.pageType,
                               breadcrumbs: BlueTriangle.breadcrumbManager?.breadcrumbs(),

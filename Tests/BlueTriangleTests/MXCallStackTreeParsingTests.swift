@@ -59,21 +59,22 @@ final class MXCallStackTreeParsingTests: XCTestCase {
         XCTAssertEqual(threads.map { $0["crashed"] as? Bool }, [true, false])
     }
 
-    func testFLineSingleSpacesNoPaddingForLongNames() throws {
+    func testFLinePadsBinaryNameToColumn() throws {
         let json = """
         {"callStacks":[{"callStackRootFrames":[{"binaryName":"AppleMobileFileIntegrity_development","binaryUUID":"X","address":255,"offsetIntoBinaryTextSegment":7}]}]}
         """
         let fLine = try stack(report(json, shape: .crash))[0]["fLine"] as? String
-        XCTAssertEqual(fLine, "AppleMobileFileIntegrity_development 0x00000000000000ff AppleMobileFileIntegrity_development + 7")
+        // Names of 31 characters or more are not padded (same as 3.16.x).
+        XCTAssertEqual(fLine, "AppleMobileFileIntegrity_development0x00000000000000ff AppleMobileFileIntegrity_development + 7")
 
         let short = try stack(report(crashTreeJSON, shape: .crash))[0]["fLine"] as? String
-        XCTAssertEqual(short, "libsystem_kernel.dylib 0x0000000000000001 libsystem_kernel.dylib + 10")
+        XCTAssertEqual(short, "libsystem_kernel.dylib         0x0000000000000001 libsystem_kernel.dylib + 10")
     }
 
     func testMissingFieldsUseDefaultsAndEmptyBId() throws {
         let json = #"{"callStacks":[{"callStackRootFrames":[{}]}]}"#
         let frame = try stack(report(json, shape: .crash))[0]
-        XCTAssertEqual(frame["fLine"] as? String, "??? 0x0000000000000000 ??? + 0")
+        XCTAssertEqual(frame["fLine"] as? String, "???                            0x0000000000000000 ??? + 0")
         XCTAssertEqual(frame["bId"] as? String, "")
     }
 
@@ -175,7 +176,7 @@ final class MXCallStackTreeParsingTests: XCTestCase {
           "callStackRootFrames":[{"binaryName":"a","binaryUUID":"A","address":1,"offsetIntoBinaryTextSegment":2,"futureField":[1,2]}]}]}
         """
         let frames = try stack(report(json, shape: .crash))
-        XCTAssertEqual(frames.first?["fLine"] as? String, "a 0x0000000000000001 a + 2")
+        XCTAssertEqual(frames.first?["fLine"] as? String, "a                              0x0000000000000001 a + 2")
     }
 
     func testMissingCallStacksFallsBack() {
@@ -212,7 +213,7 @@ final class MXCallStackTreeParsingTests: XCTestCase {
 
     func testSampledEIdentifierIsFirstAppFrameOfHeaviestPath() throws {
         let frame = try tree(sampledTreeJSON).crashedThreadFrame(preferringBinaryNamed: "MyApp", shape: .sampled)
-        XCTAssertEqual(frame?.formattedCrashLocation(), "MyApp 0x0000000000000002 MyApp + 100")
+        XCTAssertEqual(frame?.formattedCrashLocation(), "MyApp                          0x0000000000000002 MyApp + 100")
     }
 
     func testSampledEIdentifierFallsBackToLeaf() throws {

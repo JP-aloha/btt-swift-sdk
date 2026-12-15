@@ -122,7 +122,8 @@ final class ResponsivenessTracker: ResponsivenessTracking {
 
     // Time spent outside the app (Notification Center, Control Center, a system alert, the app switcher)
     // is not a hang: drop the last tick as soon as the app resigns active, so neither the next tick nor
-    // the flush in end() measures that gap. A real freeze blocks the main thread, so this can't fire during one.
+    // the flush in end() measures that gap. If the user left during a freeze, this notification only arrives
+    // once the freeze ends, so first count the gap up to now (the freeze), then drop the tick.
     private func observeResignActive() {
         removeResignActiveObserver()
         resignActiveObserver = NotificationCenter.default.addObserver(
@@ -130,6 +131,7 @@ final class ResponsivenessTracker: ResponsivenessTracking {
             object: nil,
             queue: nil
         ) { [weak self] _ in
+            self?.flushPendingGapIfNeeded()
             self?.lastTimestamp = 0
         }
     }

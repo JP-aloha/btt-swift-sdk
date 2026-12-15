@@ -195,5 +195,25 @@ final class ResponsivenessTrackerTests: XCTestCase {
         XCTAssertEqual(report.hangCount, 0)
         tracker.end()
     }
+
+    func testFreezeBeforeLeavingAppIsStillAHang() {
+        var currentTime: CFTimeInterval = 0
+        let tracker = ResponsivenessTracker(now: { currentTime })
+        tracker.start()
+        currentTime = 0.016
+        tracker.recordTick(at: currentTime)
+
+        // Main thread frozen for 3s; the user swipes to Control Center meanwhile, so the
+        // resign-active notification is only delivered once the freeze ends.
+        currentTime = 3.016
+        NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+        // Then 5s away from the app, which is not a hang.
+        currentTime = 8.016
+        tracker.end()
+
+        let report = tracker.makeReport()
+        XCTAssertEqual(report.hangCount, 1)
+        XCTAssertEqual(report.longestHang, 3000)
+    }
 }
 #endif
