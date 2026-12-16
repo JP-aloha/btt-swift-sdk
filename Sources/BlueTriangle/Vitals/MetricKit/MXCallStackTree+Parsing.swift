@@ -142,11 +142,13 @@ private extension MXCallStackTreeJSON.Frame {
         let name = binaryName ?? "???"
         let addressHex = String(format: "0x%016llx", address ?? 0)
         let offset = offsetIntoBinaryTextSegment ?? 0
-        return "\(name.paddedToColumn(binaryNameColumnWidth))\(addressHex) \(name) + \(offset)"
+        // Name padded to a fixed column, then always one space (like PLCrashReporter), so a long name
+        // never runs into the address. Names up to 30 characters print exactly as in 3.16.x.
+        return "\(name.paddedToColumn(binaryNameColumnWidth)) \(addressHex) \(name) + \(offset)"
     }
 }
 
-private let binaryNameColumnWidth = 31
+private let binaryNameColumnWidth = 30
 
 private extension String {
     func paddedToColumn(_ width: Int) -> String {

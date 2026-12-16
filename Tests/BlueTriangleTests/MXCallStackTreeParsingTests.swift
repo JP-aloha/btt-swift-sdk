@@ -64,8 +64,8 @@ final class MXCallStackTreeParsingTests: XCTestCase {
         {"callStacks":[{"callStackRootFrames":[{"binaryName":"AppleMobileFileIntegrity_development","binaryUUID":"X","address":255,"offsetIntoBinaryTextSegment":7}]}]}
         """
         let fLine = try stack(report(json, shape: .crash))[0]["fLine"] as? String
-        // Names of 31 characters or more are not padded (same as 3.16.x).
-        XCTAssertEqual(fLine, "AppleMobileFileIntegrity_development0x00000000000000ff AppleMobileFileIntegrity_development + 7")
+        // Long names are not padded but still get one space before the address.
+        XCTAssertEqual(fLine, "AppleMobileFileIntegrity_development 0x00000000000000ff AppleMobileFileIntegrity_development + 7")
 
         let short = try stack(report(crashTreeJSON, shape: .crash))[0]["fLine"] as? String
         XCTAssertEqual(short, "libsystem_kernel.dylib         0x0000000000000001 libsystem_kernel.dylib + 10")
