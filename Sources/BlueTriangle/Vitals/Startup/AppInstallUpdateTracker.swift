@@ -41,20 +41,12 @@ public final class AppInstallUpdateTracker {
 
 extension AppInstallUpdateTracker {
     
-    private func detect() -> LaunchType {
+    func detect() -> LaunchType {
         let currentVersion = Bundle.main.releaseVersionNumber ?? "0.0"
         guard let previousVersion = userDefaults.string(forKey: versionKey) else {
-            let installDate = getAppInstallTimeFromBundle()
-            let days = Date().timeIntervalSince(installDate)
-            let threeDays: TimeInterval = 3 * 24 * 60 * 60
+            // No saved version: first launch after install, however long after the install it is.
             userDefaults.set(currentVersion, forKey: versionKey)
-            
-            // Fresh install
-            if days < threeDays {
-                return .firstInstall(version: currentVersion)
-            }
-            // Existing app upgraded to SDK version
-            return .normalLaunch(version: currentVersion)
+            return .firstInstall(version: currentVersion)
         }
         
         if previousVersion.compare(currentVersion, options: .numeric) == .orderedAscending {
