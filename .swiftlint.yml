@@ -1,5 +1,11 @@
+included:
+    - Sources
+    - Tests
+
 excluded:
     - .build
+    - Examples
+    - remote-config
 opt_in_rules:
     - empty_count
     - explicit_init
@@ -52,3 +58,32 @@ large_tuple:
 
 cyclomatic_complexity:
   ignores_case_statements: true
+
+# --- Security rules (SDK-440) ---
+# These are errors: a new violation fails the PR. Existing ones are in
+# .github/security/swiftlint-baseline.json (reasons in .github/security/BASELINE.md).
+
+force_cast: error
+force_try: error
+
+custom_rules:
+    insecure_http_url:
+        name: "Insecure HTTP URL"
+        regex: '"http://'
+        included: "Sources/.*\\.swift"
+        message: "Use https:// — plain http sends data unencrypted."
+        severity: error
+    no_print_in_sdk:
+        name: "Console logging in SDK"
+        regex: '(^|[^A-Za-z0-9_.])(print|debugPrint|NSLog)\('
+        match_kinds:
+            - identifier
+        included: "Sources/.*\\.swift"
+        message: "Don't write to the host app's console; use the SDK logger."
+        severity: error
+    weak_hash:
+        name: "Weak hash"
+        regex: '(Insecure\.(MD5|SHA1)|CC_MD5|CC_SHA1)'
+        included: "Sources/.*\\.swift"
+        message: "MD5/SHA-1 are not secure; use SHA-256 or better."
+        severity: error

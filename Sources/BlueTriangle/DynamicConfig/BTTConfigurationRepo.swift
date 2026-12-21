@@ -149,7 +149,6 @@ extension BTTConfigurationRepo{
     
     private func loadConfig(){
         do{
-            print("load remote Oserver")
             guard let config = try get() else {
                 self.push(defaultConfig)
                 return
@@ -158,7 +157,7 @@ extension BTTConfigurationRepo{
            self.push(config)
         }
         catch{
-            print("Failed to load remote")
+            // Keep the current config if the stored one can't be read.
         }
     }
 }

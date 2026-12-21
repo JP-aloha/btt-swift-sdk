@@ -67,7 +67,6 @@ final class TimerPerformanceMonitor: PerformanceMonitoring {
 
     private func sample() {
         let sample = resourceUsage.measure()
-        NSLog("Measurement Sample \(sample)")
         measurements.append(sample)
     }
     

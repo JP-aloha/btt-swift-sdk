@@ -36,7 +36,6 @@ extension AppInstallReporter {
                 guard let strongSelf = self, let session = strongSelf.session() else {
                     return
                 }
-                print("Session uploadReports: \(session.sessionID)")
                 let groupName = Constants.APP_INSTALL_PAGE_GROUP
                 let trafficSegmentName = Constants.APP_INSTALLTRAFFIC_SEGMENT
                 let timeMS = Date().timeIntervalSince1970.milliseconds

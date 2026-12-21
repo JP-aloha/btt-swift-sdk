@@ -111,7 +111,7 @@ extension PayloadCache {
         for file in files {
             guard let newfile = File.cacheRequests(file) else { return false}
             let attr = try FileManager.default.attributesOfItem(atPath: newfile.path)
-            let fileSize = attr[FileAttributeKey.size] as! UInt64
+            let fileSize = attr[FileAttributeKey.size] as? UInt64 ?? 0
             folderSize = folderSize + fileSize
         }
         
