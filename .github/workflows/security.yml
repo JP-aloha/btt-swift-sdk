@@ -47,7 +47,7 @@ jobs:
 
   codeql:
     name: CodeQL (Swift)
-    runs-on: macos-15
+    runs-on: macos-15-intel # TEMP test: arm64 runners unavailable
     timeout-minutes: 60
     permissions:
       actions: read
