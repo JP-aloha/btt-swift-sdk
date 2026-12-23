@@ -151,7 +151,7 @@ extension MetricKitWatchDog {
         if let pendingCrash {
             let crashDate = pendingCrash.crashTime.map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) } ?? timeStampBegin
             uploadCrashReport(kind: .crash, sessionID: pendingCrash.sessionID, message: message, stackTrace: stackTrace,
-                              pageName: pendingCrash.pageName ?? BTTScreenLifecycleTracker.latestPage()?.name, trafficSegment: pendingCrash.trafficSegment,
+                              pageName: pendingCrash.pageName, trafficSegment: pendingCrash.trafficSegment,
                               pageType: pendingCrash.pageType, breadcrumbs: pendingCrash.breadcrumbs,
                               eMeta: eMeta, eIdentifier: crashLocation,
                               session: session, timeStampBegin: crashDate)
@@ -169,9 +169,7 @@ extension MetricKitWatchDog {
             // A non-live diagnostic is from an earlier run: use the page that run saved, only if it matches this payload's window.
             // The unwidened window: the page lookup adds its own tolerance.
             let payloadWindow = timeStampBegin.timeIntervalSince1970.milliseconds...timeStampEnd.timeIntervalSince1970.milliseconds
-            // No match: the latest page known; "NativeAppCrash" only if there is none.
-            let matchedPage = isLive ? BTTScreenLifecycleTracker.lastPage : BTTScreenLifecycleTracker.previousRunLastPage(within: payloadWindow)
-            let lastPage = matchedPage ?? BTTScreenLifecycleTracker.latestPage()
+            let lastPage = isLive ? BTTScreenLifecycleTracker.lastPage : BTTScreenLifecycleTracker.previousRunLastPage(within: payloadWindow)
             uploadCrashReport(kind: .crash, sessionID: BlueTriangle.sessionID, message: message, stackTrace: stackTrace,
                               pageName: lastPage?.name, trafficSegment: lastPage?.segment, pageType: lastPage?.pageType,
                               breadcrumbs: BlueTriangle.breadcrumbManager?.breadcrumbs(),

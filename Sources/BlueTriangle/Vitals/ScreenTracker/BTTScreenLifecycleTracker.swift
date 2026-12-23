@@ -94,18 +94,6 @@ public class BTTScreenLifecycleTracker : BTScreenLifecycleTracker{
         return (record[0], record[1], record[2])
     }
 
-    /// The latest page known, for a crash that can't be matched to its own page: the page the previous run
-    /// saved, else this run's last screen, else the running timer's page. Nil if there is none.
-    static func latestPage() -> LastPage? {
-        latestPage(fromRecord: previousRunLastPageRecord, currentPage: lastPage
-                   ?? BlueTriangle.recentTimer().map { ($0.getPageName(), $0.getTrafficSegment(), $0.page.pageType) })
-    }
-
-    static func latestPage(fromRecord record: [String]?, currentPage: LastPage?) -> LastPage? {
-        guard let record, record.count == 5, !record[0].isEmpty else { return currentPage }
-        return (record[0], record[1], record[2])
-    }
-
     static func makeRecord(_ page: LastPage, savedAt: Millisecond, runStartedAt: Millisecond) -> [String] {
         [page.name, page.segment, page.pageType, String(savedAt), String(runStartedAt)]
     }

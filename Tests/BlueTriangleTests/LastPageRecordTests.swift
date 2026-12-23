@@ -24,16 +24,6 @@ final class LastPageRecordTests: XCTestCase {
         XCTAssertEqual(result?.pageType, "Type")
     }
 
-    func testLatestPageIsUsedWhenNothingMatches() {
-        let current: BTTScreenLifecycleTracker.LastPage = ("Home", "Segment", "Type")
-        // The previous run's saved page, whatever its times are.
-        XCTAssertEqual(BTTScreenLifecycleTracker.latestPage(fromRecord: record, currentPage: current)?.name, "Checkout")
-        // Nothing usable saved (e.g. the crash happened in the foreground): this run's last screen.
-        XCTAssertEqual(BTTScreenLifecycleTracker.latestPage(fromRecord: nil, currentPage: current)?.name, "Home")
-        XCTAssertEqual(BTTScreenLifecycleTracker.latestPage(fromRecord: ["Old"], currentPage: current)?.name, "Home")
-        XCTAssertNil(BTTScreenLifecycleTracker.latestPage(fromRecord: nil, currentPage: nil))
-    }
-
     func testCorruptedTimesAreIgnoredWithoutCrashing() {
         for value in [Millisecond.min, Millisecond.max] {
             XCTAssertNil(page(["Checkout", "Segment", "Type", "1020000", String(value)], 1_040_000...1_040_000))
