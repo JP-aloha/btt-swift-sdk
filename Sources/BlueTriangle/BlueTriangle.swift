@@ -1168,6 +1168,7 @@ public extension BlueTriangle {
         
         if let session = session(), timer.enableAllTracking {
             purchaseConfirmation?.orderTime = timer.endTime
+            let purchaseConfirmation = purchaseConfirmation?.makeCopy()
             if let purchaseConfirmation {
                 sessionManager?.deduplicatePurchase(purchaseConfirmation)
             }

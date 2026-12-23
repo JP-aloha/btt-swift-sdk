@@ -112,44 +112,26 @@ public extension PurchaseConfirmation {
 
 extension PurchaseConfirmation {
     /// Same order number within ±1 hour of `other` - used to de-duplicate purchase confirmations.
-    func isDuplicate(of other: PurchaseConfirmation) -> Bool {
+    func isDuplicate(of other: SavedPurchase) -> Bool {
         let a = snapshot()
-        let b = other.snapshot()
-        return a.orderNumber == b.orderNumber && abs(a.orderTime - b.orderTime) <= TimeInterval.hour
+        return a.orderNumber == other.orderNumber && abs(a.orderTime - other.orderTime) <= TimeInterval.hour
     }
 }
 
-// MARK: - Codable (stored in the session as the last purchase confirmation)
-extension PurchaseConfirmation: Codable {
-    private enum CodingKeys: String, CodingKey {
-        case pageValue, cartValue, orderNumber, cartCount, cartCountCheckout, orderTime
-    }
-
-    public convenience init(from decoder: Decoder) throws {
-        let con = try decoder.container(keyedBy: CodingKeys.self)
-        self.init(
-            pageValue: try con.decode(Decimal.self, forKey: .pageValue),
-            cartValue: try con.decode(Decimal.self, forKey: .cartValue),
-            cartCount: try con.decode(Int.self, forKey: .cartCount),
-            cartCountCheckout: try con.decode(Int.self, forKey: .cartCountCheckout),
-            orderNumber: try con.decode(String.self, forKey: .orderNumber),
-            orderTime: try con.decode(TimeInterval.self, forKey: .orderTime))
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        let s = snapshot()
-        var con = encoder.container(keyedBy: CodingKeys.self)
-        try con.encode(s.pageValue, forKey: .pageValue)
-        try con.encode(s.cartValue, forKey: .cartValue)
-        try con.encode(s.orderNumber, forKey: .orderNumber)
-        try con.encode(s.cartCount, forKey: .cartCount)
-        try con.encode(s.cartCountCheckout, forKey: .cartCountCheckout)
-        try con.encode(s.orderTime, forKey: .orderTime)
-    }
+/// The last purchase of a session, saved with it to find duplicates.
+struct SavedPurchase: Codable {
+    let cartValue: Decimal
+    let orderNumber: String
+    let orderTime: TimeInterval
 }
 
 extension PurchaseConfirmation {
-    /// A copy with the same values, so the stored last purchase is not affected by later changes to the caller's object.
+    var saved: SavedPurchase {
+        let s = snapshot()
+        return SavedPurchase(cartValue: s.cartValue, orderNumber: s.orderNumber, orderTime: s.orderTime)
+    }
+
+    /// A copy with the same values, so de-duplication doesn't change the host app's object.
     func makeCopy() -> PurchaseConfirmation {
         let s = snapshot()
         return PurchaseConfirmation(
@@ -164,7 +146,7 @@ extension PurchaseConfirmation {
     /// Marks this purchase as a duplicate of `first`: the first purchase's cart value is sent as page value
     /// and no revenue is counted. Using the first purchase (not this object's own cart value) keeps the value
     /// right even when the same object is sent again after an earlier call already set its cart value to 0.
-    func deduplicate(keeping first: PurchaseConfirmation) {
+    func deduplicate(keeping first: SavedPurchase) {
         let firstCartValue = first.cartValue
         lock.sync {
             _pageValue = firstCartValue

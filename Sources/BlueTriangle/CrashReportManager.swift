@@ -73,7 +73,7 @@ final class CrashReportManager: CrashReportManaging {
         do {
             try upload(session: sessionCopy,
                       report: fatalReport.report,
-                      pageName: fatalReport.pageName,
+                      pageName: fatalReport.pageName ?? BTTScreenLifecycleTracker.latestPage()?.name,
                       segment: fatalReport.segment ?? session.trafficSegmentName,
                       pageType: fatalReport.pageType ?? session.pageType,
                       event: BTTEvents.nativeAppCrash)

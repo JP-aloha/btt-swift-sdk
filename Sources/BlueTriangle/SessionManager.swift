@@ -167,7 +167,7 @@ class SessionManager : SessionManagerProtocol{
                 purchase.deduplicate(keeping: lastPurchase)
                 logger.info("BlueTriangle:SessionManager: Duplicate purchase for order \(orderNumber); cart value sent as page value")
             } else {
-                session.lastPurchaseConfirmation = purchase.makeCopy()
+                session.lastPurchaseConfirmation = purchase.saved
                 currentSession = session
                 sessionStore.saveSession(session)
             }

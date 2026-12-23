@@ -24,7 +24,7 @@ final class MetricKitWatchDog: NSObject {
     private var startupTask: Task<Void, Error>?
     private(set) var observingSince: Date?
 
-    /// Guards `isSubscribed` / `isStopped`: `start()`'s delayed task and
+    /// Guards `startupTask` / `isSubscribed` / `isStopped`: `start()`'s delayed task and
     /// `stop()` run on different queues.
     private let subscriptionLock = NSLock()
     private var isSubscribed = false
@@ -41,20 +41,18 @@ final class MetricKitWatchDog: NSObject {
         self.observingSince = Date()
         subscriptionLock.lock()
         isStopped = false
-        subscriptionLock.unlock()
         self.startupTask = Task.delayed(byTimeInterval: Constants.startupDelay, priority: .utility) { [weak self] in
-            defer { self?.startupTask = nil }
             guard let strongSelf = self else { return }
             strongSelf.subscribe()
         }
+        subscriptionLock.unlock()
         logger.info("MetricKit Watch Dog started.")
     }
 
     func stop() {
+        subscriptionLock.lock()
         self.startupTask?.cancel()
         self.startupTask = nil
-
-        subscriptionLock.lock()
         isStopped = true
         let wasSubscribed = isSubscribed
         isSubscribed = false

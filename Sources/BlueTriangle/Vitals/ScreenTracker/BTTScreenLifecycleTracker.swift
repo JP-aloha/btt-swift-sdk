@@ -85,11 +85,24 @@ public class BTTScreenLifecycleTracker : BTScreenLifecycleTracker{
     static func page(fromRecord record: [String]?, within window: ClosedRange<Millisecond>,
                      currentRunStartedAt: Millisecond) -> LastPage? {
         guard let record, record.count == 5,
-              let savedAt = Millisecond(record[3]), let runStartedAt = Millisecond(record[4]) else { return nil }
+              let savedAt = Millisecond(record[3]), let runStartedAt = Millisecond(record[4]),
+              runStartedAt > 0 else { return nil } // a corrupted value could overflow below
         let tolerance = PendingCrashRecordStore.crashTimeTolerance
         guard window.lowerBound >= runStartedAt - tolerance,
               window.upperBound <= currentRunStartedAt + tolerance,
               savedAt <= window.upperBound + tolerance else { return nil }
+        return (record[0], record[1], record[2])
+    }
+
+    /// The latest page known, for a crash that can't be matched to its own page: the page the previous run
+    /// saved, else this run's last screen, else the running timer's page. Nil if there is none.
+    static func latestPage() -> LastPage? {
+        latestPage(fromRecord: previousRunLastPageRecord, currentPage: lastPage
+                   ?? BlueTriangle.recentTimer().map { ($0.getPageName(), $0.getTrafficSegment(), $0.page.pageType) })
+    }
+
+    static func latestPage(fromRecord record: [String]?, currentPage: LastPage?) -> LastPage? {
+        guard let record, record.count == 5, !record[0].isEmpty else { return currentPage }
         return (record[0], record[1], record[2])
     }
 

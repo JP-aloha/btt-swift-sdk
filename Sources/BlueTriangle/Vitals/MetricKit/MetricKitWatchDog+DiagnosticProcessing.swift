@@ -126,6 +126,8 @@ extension MetricKitWatchDog {
 @available(iOS 14.0, *)
 extension MetricKitWatchDog {
     func reportCrash(_ diagnostic: MXCrashDiagnostic, isLive: Bool, session: Session, timeStampBegin: Date, timeStampEnd: Date) {
+        // A range whose end is before its start would crash.
+        let timeStampEnd = max(timeStampBegin, timeStampEnd)
         guard !hasFatalErrorSignpost(diagnostic) else {
             logger.debug("MetricKit Watch Dog: crash has a fatal-error signpost, skipping.")
             return
@@ -149,7 +151,7 @@ extension MetricKitWatchDog {
         if let pendingCrash {
             let crashDate = pendingCrash.crashTime.map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) } ?? timeStampBegin
             uploadCrashReport(kind: .crash, sessionID: pendingCrash.sessionID, message: message, stackTrace: stackTrace,
-                              pageName: pendingCrash.pageName, trafficSegment: pendingCrash.trafficSegment,
+                              pageName: pendingCrash.pageName ?? BTTScreenLifecycleTracker.latestPage()?.name, trafficSegment: pendingCrash.trafficSegment,
                               pageType: pendingCrash.pageType, breadcrumbs: pendingCrash.breadcrumbs,
                               eMeta: eMeta, eIdentifier: crashLocation,
                               session: session, timeStampBegin: crashDate)
@@ -167,7 +169,9 @@ extension MetricKitWatchDog {
             // A non-live diagnostic is from an earlier run: use the page that run saved, only if it matches this payload's window.
             // The unwidened window: the page lookup adds its own tolerance.
             let payloadWindow = timeStampBegin.timeIntervalSince1970.milliseconds...timeStampEnd.timeIntervalSince1970.milliseconds
-            let lastPage = isLive ? BTTScreenLifecycleTracker.lastPage : BTTScreenLifecycleTracker.previousRunLastPage(within: payloadWindow)
+            // No match: the latest page known; "NativeAppCrash" only if there is none.
+            let matchedPage = isLive ? BTTScreenLifecycleTracker.lastPage : BTTScreenLifecycleTracker.previousRunLastPage(within: payloadWindow)
+            let lastPage = matchedPage ?? BTTScreenLifecycleTracker.latestPage()
             uploadCrashReport(kind: .crash, sessionID: BlueTriangle.sessionID, message: message, stackTrace: stackTrace,
                               pageName: lastPage?.name, trafficSegment: lastPage?.segment, pageType: lastPage?.pageType,
                               breadcrumbs: BlueTriangle.breadcrumbManager?.breadcrumbs(),
@@ -233,7 +237,7 @@ extension MetricKitWatchDog {
 
         guard isLive, let timer = BlueTriangle.recentTimer() else {
             // A non-live diagnostic is from an earlier run: use the page that run saved, only if it matches this payload's window.
-            let window = timeStampBegin.timeIntervalSince1970.milliseconds...timeStampEnd.timeIntervalSince1970.milliseconds
+            let window = timeStampBegin.timeIntervalSince1970.milliseconds...max(timeStampBegin, timeStampEnd).timeIntervalSince1970.milliseconds
             let lastPage = isLive ? BTTScreenLifecycleTracker.lastPage : BTTScreenLifecycleTracker.previousRunLastPage(within: window)
             uploadCrashReport(kind: kind, sessionID: BlueTriangle.sessionID, message: message, stackTrace: stackTrace,
                               pageName: lastPage?.name, trafficSegment: lastPage?.segment, pageType: lastPage?.pageType,

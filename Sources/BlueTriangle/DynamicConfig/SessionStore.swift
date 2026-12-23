@@ -95,7 +95,7 @@ struct SessionData: Codable {
     var enableBreadcrumbs : Bool
     var ignoreBreadcrumbs: Set<String>
     var configKey : String
-    var lastPurchaseConfirmation: PurchaseConfirmation?
+    var lastPurchaseConfirmation: SavedPurchase?
     
     init(expiration: Millisecond) {
         self.expiration = expiration

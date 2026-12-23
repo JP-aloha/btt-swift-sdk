@@ -10,6 +10,7 @@
 - Errors raised while no timer is running (ANR, memory warning, network error, crash) now send the last screen's name instead of the default page name. MetricKit reports from an earlier run send that run's last screen when it can be matched to the report's time window.
 - A main-thread stall of exactly 750 ms now counts as a hang (previously only longer than 750 ms).
 - Time spent outside the app (Notification Center, Control Center, a system alert, the app switcher) is no longer counted as a hang.
+- App installs are now reported on the first launch with no saved app version, however long after the install it is. Existing users who update to the first app version that tracks installs are also counted once, so expect a one-time rise in installs.
 
 # Blue Triangle 3.16.1, Dec 11 2026
 ### New Features & Improvements

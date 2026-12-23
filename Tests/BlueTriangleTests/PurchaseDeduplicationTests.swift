@@ -37,30 +37,30 @@ final class PurchaseDeduplicationTests: XCTestCase {
     // MARK: - isDuplicate (same order within ±1 hour)
 
     func testSameOrderSameTimeIsEqual() {
-        XCTAssertTrue(purchase().isDuplicate(of: purchase()))
+        XCTAssertTrue(purchase().isDuplicate(of: purchase().saved))
     }
 
     func testSameOrderWithinOneHourIsEqual() {
-        XCTAssertTrue(purchase(orderTime: 1_000_000).isDuplicate(of: purchase(orderTime: 1_000_000 + 3_599)))
-        XCTAssertTrue(purchase(orderTime: 1_000_000).isDuplicate(of: purchase(orderTime: 1_000_000 - 3_599)))
+        XCTAssertTrue(purchase(orderTime: 1_000_000).isDuplicate(of: purchase(orderTime: 1_000_000 + 3_599).saved))
+        XCTAssertTrue(purchase(orderTime: 1_000_000).isDuplicate(of: purchase(orderTime: 1_000_000 - 3_599).saved))
     }
 
     func testSameOrderExactlyOneHourApartIsEqual() {
-        XCTAssertTrue(purchase(orderTime: 1_000_000).isDuplicate(of: purchase(orderTime: 1_000_000 + .hour)))
+        XCTAssertTrue(purchase(orderTime: 1_000_000).isDuplicate(of: purchase(orderTime: 1_000_000 + .hour).saved))
     }
 
     func testSameOrderMoreThanOneHourApartIsNotEqual() {
-        XCTAssertFalse(purchase(orderTime: 1_000_000).isDuplicate(of: purchase(orderTime: 1_000_000 + .hour + 1)))
-        XCTAssertFalse(purchase(orderTime: 1_000_000).isDuplicate(of: purchase(orderTime: 1_000_000 - .hour - 1)))
+        XCTAssertFalse(purchase(orderTime: 1_000_000).isDuplicate(of: purchase(orderTime: 1_000_000 + .hour + 1).saved))
+        XCTAssertFalse(purchase(orderTime: 1_000_000).isDuplicate(of: purchase(orderTime: 1_000_000 - .hour - 1).saved))
     }
 
     func testDifferentOrderIsNotEqual() {
-        XCTAssertFalse(purchase("ORDER-1").isDuplicate(of: purchase("ORDER-2")))
+        XCTAssertFalse(purchase("ORDER-1").isDuplicate(of: purchase("ORDER-2").saved))
     }
 
     func testSameValueDifferentOrderIsNotEqual() {
         // Two genuine orders of the same value at the same time must not be merged.
-        XCTAssertFalse(purchase("ORDER-1", cartValue: 10).isDuplicate(of: purchase("ORDER-2", cartValue: 10)))
+        XCTAssertFalse(purchase("ORDER-1", cartValue: 10).isDuplicate(of: purchase("ORDER-2", cartValue: 10).saved))
     }
 
     func testPublicEqualityIsUnchanged() {
@@ -75,7 +75,7 @@ final class PurchaseDeduplicationTests: XCTestCase {
 
     func testDeduplicateMovesCartValueToPageValue() {
         let p = purchase(cartValue: 49.99)
-        p.deduplicate(keeping: purchase(cartValue: 49.99))
+        p.deduplicate(keeping: purchase(cartValue: 49.99).saved)
         XCTAssertEqual(p.pageValue, 49.99)
         XCTAssertEqual(p.cartValue, 0)
         XCTAssertEqual(p.orderNumber, "ORDER-1")
@@ -92,13 +92,9 @@ final class PurchaseDeduplicationTests: XCTestCase {
         XCTAssertEqual(copy.orderTime, 1_000_000)
     }
 
-    func testCodableRoundTrip() throws {
-        let original = PurchaseConfirmation(pageValue: 5, cartValue: 49.99, cartCount: 3, cartCountCheckout: 2, orderNumber: "ORDER-1", orderTime: 1_000_000)
-        let decoded = try JSONDecoder().decode(PurchaseConfirmation.self, from: JSONEncoder().encode(original))
-        XCTAssertEqual(decoded.pageValue, 5)
+    func testSavedPurchaseCodableRoundTrip() throws {
+        let decoded = try JSONDecoder().decode(SavedPurchase.self, from: JSONEncoder().encode(purchase().saved))
         XCTAssertEqual(decoded.cartValue, 49.99)
-        XCTAssertEqual(decoded.cartCount, 3)
-        XCTAssertEqual(decoded.cartCountCheckout, 2)
         XCTAssertEqual(decoded.orderNumber, "ORDER-1")
         XCTAssertEqual(decoded.orderTime, 1_000_000)
     }
