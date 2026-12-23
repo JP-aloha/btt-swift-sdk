@@ -53,7 +53,7 @@ class SessionStore {
 }
 
 
-class SessionData: Codable {
+struct SessionData: Codable {
     let sessionID: Identifier
     var expiration: Millisecond
     var isNewSession: Bool

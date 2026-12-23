@@ -47,7 +47,9 @@ import Combine
 class SessionManager : SessionManagerProtocol{
     
     private var expirationDurationInMS: Millisecond = 30 * 60 * 1000
-    private let lock = NSLock()
+    /// Guards `currentSession`. Don't apply configuration while holding it: that takes other locks.
+    /// Recursive because `UserDefaults` observers run during a save and can read the session again.
+    private let lock = NSRecursiveLock()
     private let sessionStore = SessionStore()
     private var cancellables = Set<AnyCancellable>()
     private var currentConfigSubscription: AnyCancellable?
@@ -87,12 +89,15 @@ class SessionManager : SessionManagerProtocol{
     
     public func stop(){
         self.removeConfigObserver()
-        self.sessionStore.removeSessionData()
-        self.currentSession = nil
+        lock.sync {
+            self.sessionStore.removeSessionData()
+            self.currentSession = nil
+        }
     }
     
     private func appOffScreen(){
-        if let session = currentSession {
+        lock.sync {
+            guard var session = currentSession else { return }
             session.expiration = expiryDuration()
             session.isNewSession = false
             currentSession = session
@@ -105,54 +110,47 @@ class SessionManager : SessionManagerProtocol{
         self.updateRemoteConfig()
     }
     
-    private func invalidateSession() -> SessionData{
+    /// - Parameter keepingCurrent: If `true`, a session already in memory is returned without checking its expiry.
+    private func invalidateSession(keepingCurrent: Bool = false) -> SessionData{
+        let (session, isChanged) = lock.sync { resolveSession(keepingCurrent: keepingCurrent) }
+        guard isChanged else { return session }
         
-        var hasExpired = sessionStore.isExpired()
+        syncStoredConfigToSessionAndApply()
         
-        if CommandLine.arguments.contains(Constants.NEW_SESSION_ON_LAUNCH_ARGUMENT) {
-            
-            if let currentSession = self.currentSession, !hasExpired{
-                return currentSession
-            }
-            
-            hasExpired = true
-        }
-        
-        if hasExpired {
-            let session = SessionData(expiration: expiryDuration())
-            session.isNewSession = true
-            currentSession = session
-            syncStoredConfigToSessionAndApply()
-            sessionStore.saveSession(session)
+        if session.isNewSession {
             logger.info("BlueTriangle:SessionManager: New session \(session.sessionID) has been created")
-            
-            return session
+        } else {
+            logger.info("BlueTriangle:SessionManager: Current session \(session.sessionID)")
         }
-        else{
-            
-            guard let session = currentSession else {
-                let session = sessionStore.retrieveSessionData()
-                session!.isNewSession = false
-                currentSession = session
-                syncStoredConfigToSessionAndApply()
-                sessionStore.saveSession(session!)
-                logger.info("BlueTriangle:SessionManager: Current session \(session?.sessionID ?? 0)")
-                return session!
+        return lock.sync { currentSession } ?? session
+    }
+    
+    /// Picks the session to use and makes it current. Call only while holding `lock`.
+    private func resolveSession(keepingCurrent: Bool) -> (session: SessionData, isChanged: Bool) {
+        if keepingCurrent, let session = currentSession {
+            return (session, false)
+        }
+        
+        if !sessionStore.isExpired() {
+            if let session = currentSession {
+                return (session, false)
             }
             
-            return session
+            if !CommandLine.arguments.contains(Constants.NEW_SESSION_ON_LAUNCH_ARGUMENT),
+               var session = sessionStore.retrieveSessionData() {
+                session.isNewSession = false
+                currentSession = session
+                return (session, true)
+            }
         }
+        
+        let session = SessionData(expiration: expiryDuration())
+        currentSession = session
+        return (session, true)
     }
     
     public func getSessionData() -> SessionData? {
-        lock.sync {
-            if let session = currentSession{
-                return session
-            }
-            
-            let updatedSession = self.invalidateSession()
-            return updatedSession
-        }
+        invalidateSession(keepingCurrent: true)
     }
     
     func savedSessionData() -> SessionData? {
@@ -162,13 +160,15 @@ class SessionManager : SessionManagerProtocol{
     func deduplicatePurchase(_ purchase: PurchaseConfirmation) {
         let orderNumber = purchase.orderNumber
         guard !orderNumber.isEmpty else { return }
+        _ = invalidateSession(keepingCurrent: true)
         lock.sync {
-            let session = currentSession ?? invalidateSession()
+            guard var session = currentSession else { return }
             if let lastPurchase = session.lastPurchaseConfirmation, purchase.isDuplicate(of: lastPurchase) {
                 purchase.deduplicate(keeping: lastPurchase)
                 logger.info("BlueTriangle:SessionManager: Duplicate purchase for order \(orderNumber); cart value sent as page value")
             } else {
                 session.lastPurchaseConfirmation = purchase.makeCopy()
+                currentSession = session
                 sessionStore.saveSession(session)
             }
         }
@@ -197,7 +197,7 @@ extension SessionManager {
     
     private func updateRemoteConfig(){
         queue.async { [weak self] in
-            if let isForcedUpdate = self?.currentSession?.isNewSession {
+            if let isForcedUpdate = self?.lock.sync({ self?.currentSession?.isNewSession }) {
                 self?.updater.update(isForcedUpdate) {}
             }
         }
@@ -212,7 +212,7 @@ extension SessionManager {
     }
     
     private func syncStoredConfigToSessionAndApply() {
-        if let session = currentSession {
+        if var session = lock.sync({ currentSession }) {
             if session.isNewSession {
                 configSyncer.syncConfigurationFromStorage()
                 session.networkSampleRate = BlueTriangle.configuration.networkSampleRate
@@ -247,7 +247,6 @@ extension SessionManager {
                 session.enableForceRestart = BlueTriangle.configuration.enableForceRestart
                 session.forceRestartDuration = BlueTriangle.configuration.forceRestartDuration
                 session.configKey = BlueTriangle.configuration.configKey
-                sessionStore.saveSession(session)
             } else {
                 BlueTriangle.updateGrouping(session.enableGrouping, idleTime: session.groupingIdleTime)
                 BlueTriangle.updateScreenTracking(session.enableScreenTracking)
@@ -277,9 +276,23 @@ extension SessionManager {
                 BlueTriangle.updateForceRestart(session.enableForceRestart)
                 BlueTriangle.updateForceRestartDuration(session.forceRestartDuration)
                 BlueTriangle.updateConfigKey(session.configKey)
-                sessionStore.saveSession(session)
             }
+            guard updateCurrentSession(with: &session) else { return }
             BlueTriangle.notifyConfigurationChanged(session: session)
+        }
+    }
+    
+    /// Saves the applied configuration. Returns `false` if the session was stopped or replaced meanwhile.
+    private func updateCurrentSession(with session: inout SessionData) -> Bool {
+        lock.sync {
+            guard let current = currentSession, current.sessionID == session.sessionID else { return false }
+            // These can change while the configuration is applied.
+            session.expiration = current.expiration
+            session.isNewSession = current.isNewSession
+            session.lastPurchaseConfirmation = current.lastPurchaseConfirmation
+            currentSession = session
+            sessionStore.saveSession(session)
+            return true
         }
     }
 }

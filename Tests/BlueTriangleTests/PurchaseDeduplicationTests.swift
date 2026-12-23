@@ -23,9 +23,8 @@ final class PurchaseDeduplicationTests: XCTestCase {
         super.tearDown()
     }
 
-    private func makeSessionManager() -> SessionManager {
+    private func makeSessionManager(configRepo: BTTConfigurationRepo = BTTConfigurationRepo(BTTRemoteConfig.defaultConfig)) -> SessionManager {
         let logger = LoggerMock()
-        let configRepo = BTTConfigurationRepo(BTTRemoteConfig.defaultConfig)
         let updater = BTTConfigurationUpdater(configFetcher: MockBTTConfigurationFetcher(), configRepo: configRepo, logger: logger)
         let syncer = BTTStoredConfigSyncer(configRepo: configRepo, logger: logger)
         return SessionManager(logger, configRepo, updater, syncer)
@@ -210,4 +209,94 @@ final class PurchaseDeduplicationTests: XCTestCase {
         XCTAssertEqual(repeated.cartValue, 49.99)
         XCTAssertEqual(repeated.pageValue, 0)
     }
+
+    // MARK: - Thread safety
+
+    func testSessionCanBeReadWhileItIsBeingSaved() {
+        // Saving to UserDefaults notifies observers on the same thread, while the session lock is held.
+        let manager = sessionManager!
+        let sessionID = manager.getSessionData()?.sessionID
+        var sessionIDsRead = [Identifier?]()
+        let observer = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: nil) { _ in
+            sessionIDsRead.append(manager.getSessionData()?.sessionID)
+        }
+        manager.deduplicatePurchase(purchase())
+        NotificationCenter.default.removeObserver(observer)
+
+        XCTAssertFalse(sessionIDsRead.isEmpty)
+        XCTAssertTrue(sessionIDsRead.allSatisfy { $0 == sessionID })
+    }
+
+    func testPurchasesWhileRemoteConfigChanges() throws {
+        let configRepo = useTestConfiguration()
+        let manager = makeSessionManager(configRepo: configRepo)
+        manager.start(with: 30 * 60 * 1000)
+        defer { manager.stop() }
+        let sessionID = manager.getSessionData()?.sessionID
+
+        let purchasesDone = expectation(description: "purchases done")
+        DispatchQueue.global().async {
+            DispatchQueue.concurrentPerform(iterations: 200) { i in
+                manager.deduplicatePurchase(self.purchase("ORDER-\(i)"))
+            }
+            manager.deduplicatePurchase(self.purchase("ORDER-LAST"))
+            purchasesDone.fulfill()
+        }
+        for i in 1...20 {
+            try configRepo.save(remoteConfig(key: "config-\(i)"))
+        }
+        wait(for: [purchasesDone], timeout: 30)
+
+        let session = manager.getSessionData()
+        XCTAssertEqual(session?.sessionID, sessionID)
+        XCTAssertEqual(session?.configKey, "config-20")
+        XCTAssertEqual(session?.lastPurchaseConfirmation?.orderNumber, "ORDER-LAST")
+    }
+
+    private let testSiteID = "session-config-test"
+
+    /// Uses a separate configuration and saved remote config, both removed after the test.
+    private func useTestConfiguration() -> BTTConfigurationRepo {
+        let original = BlueTriangle.configuration
+        let siteID = testSiteID
+        addTeardownBlock {
+            BlueTriangle.configuration = original
+            UserDefaults.standard.removeObject(forKey: siteID)
+        }
+        BlueTriangle.configuration = BlueTriangleConfiguration()
+        BlueTriangle.configuration.siteID = siteID
+        UserDefaults.standard.removeObject(forKey: siteID)
+        return BTTConfigurationRepo(BTTRemoteConfig.defaultConfig)
+    }
+
+    private func remoteConfig(key: String) throws -> BTTRemoteConfig {
+        try JSONDecoder().decode(BTTRemoteConfig.self, from: Data(#"{"configKey": "\#(key)"}"#.utf8))
+    }
+
+#if os(iOS)
+    func testPurchasesDuringAppLifecycleChanges() {
+        let manager = sessionManager!
+        manager.start(with: 30 * 60 * 1000)
+        defer { manager.stop() }
+        let sessionID = manager.getSessionData()?.sessionID
+
+        let purchasesDone = expectation(description: "purchases done")
+        DispatchQueue.global().async {
+            DispatchQueue.concurrentPerform(iterations: 200) { i in
+                manager.deduplicatePurchase(self.purchase("ORDER-\(i)"))
+                _ = manager.getSessionData()?.ignoreViewControllers.contains("Screen")
+            }
+            purchasesDone.fulfill()
+        }
+        for _ in 0..<50 {
+            NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+            NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        }
+        wait(for: [purchasesDone], timeout: 30)
+
+        XCTAssertEqual(manager.getSessionData()?.sessionID, sessionID)
+        XCTAssertEqual(manager.getSessionData()?.isNewSession, false)
+        XCTAssertNotNil(manager.getSessionData()?.lastPurchaseConfirmation)
+    }
+#endif
 }
