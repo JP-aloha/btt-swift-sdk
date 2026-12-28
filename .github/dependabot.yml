@@ -1,34 +1,28 @@
 version: 2
 updates:
-  # Swift packages (Package.swift). The SDK has no third-party packages today;
-  # this covers any that are added later.
+  # Swift packages of the SDK (Package.swift). There are no third-party packages today.
+  # Security updates only: version-update PRs are off (limit 0); security PRs have their own limit.
   - package-ecosystem: swift
     directory: /
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-    groups:
-      swift-minor-patch:
-        update-types:
-          - minor
-          - patch
+      interval: monthly
+    open-pull-requests-limit: 0
     commit-message:
       prefix: chore
       include: scope
 
-  # GitHub Actions used in .github/workflows. Minor and patch updates share one PR;
-  # major updates get their own PR so each can be reviewed separately.
-  # The local actions in .github/actions use no third-party actions, so they aren't listed.
+  # GitHub Actions used in workflows. The local actions in .github/actions use no
+  # third-party actions, so they aren't listed.
+  # Version updates on, grouped into one monthly PR.
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 1
     groups:
-      github-actions-minor-patch:
-        update-types:
-          - minor
-          - patch
+      github-actions:
+        patterns:
+          - "*"
     commit-message:
       prefix: chore
       include: scope
