@@ -23,6 +23,9 @@ extension BlueTriangle {
     }
 
     /// Receives every SDK log line, e.g. to print or forward them. Pass `nil` to stop listening.
+    ///
+    /// For debugging only; don't set it in production. Every line is delivered on the main queue,
+    /// and lines can include request URLs and session IDs.
     @objc
     public static func setLogListener(_ listener: ((BTTLogLevel, String) -> Void)?) {
         logListenerLock.sync { _logListener = listener }
