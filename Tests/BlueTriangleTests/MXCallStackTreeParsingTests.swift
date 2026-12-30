@@ -213,12 +213,28 @@ final class MXCallStackTreeParsingTests: XCTestCase {
 
     func testSampledEIdentifierIsFirstAppFrameOfHeaviestPath() throws {
         let frame = try tree(sampledTreeJSON).crashedThreadFrame(preferringBinaryNamed: "MyApp", shape: .sampled)
-        XCTAssertEqual(frame?.formattedCrashLocation(), "MyApp                          0x0000000000000002 MyApp + 100")
+        XCTAssertEqual(frame?.formattedCrashLocation(), "MyApp + 100")
     }
 
     func testSampledEIdentifierFallsBackToLeaf() throws {
         let frame = try tree(sampledTreeJSON).crashedThreadFrame(preferringBinaryNamed: "OtherApp", shape: .sampled)
         XCTAssertEqual(frame?.binaryUUID, "K")
+    }
+
+    /// iOS loads the app at a different address on every launch, so only the offset identifies the crash.
+    func testSameCrashAtDifferentAddressesHasSameLocation() throws {
+        func json(_ address: UInt64) -> String {
+            """
+            {"callStacks":[{"threadAttributed":true,"callStackRootFrames":[{"binaryName":"Example-SwiftUI","binaryUUID":"A","address":\(address),"offsetIntoBinaryTextSegment":99148}]}]}
+            """
+        }
+        let locations = try [0x10217834c, 0x104ed434c].map {
+            try tree(json($0)).crashedThreadFrame(preferringBinaryNamed: "Example-SwiftUI")?.formattedCrashLocation()
+        }
+        XCTAssertEqual(locations, ["Example-SwiftUI + 99148", "Example-SwiftUI + 99148"])
+        // The stack trace keeps the address.
+        XCTAssertEqual(try stack(report(json(0x10217834c), shape: .crash))[0]["fLine"] as? String,
+                       "Example-SwiftUI                0x000000010217834c Example-SwiftUI + 99148")
     }
 
     func testCrashEIdentifierUnchanged() throws {

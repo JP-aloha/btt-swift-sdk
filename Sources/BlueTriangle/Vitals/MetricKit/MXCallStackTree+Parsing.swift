@@ -91,9 +91,10 @@ extension MXCallStackTreeJSON {
 }
 
 extension MXCallStackTreeJSON.Frame {
-    /// Same text as the structured stack trace's `fLine`.
+    /// Binary name and offset, for the message and `eIdentifier`. The address is left out because it changes
+    /// on every launch, which would stop the same crash from being de-duplicated.
     func formattedCrashLocation() -> String {
-        formattedFrameLineWithoutIndex()
+        "\(binaryName ?? "???") + \(offsetIntoBinaryTextSegment ?? 0)"
     }
 }
 
