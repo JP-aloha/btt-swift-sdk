@@ -18,6 +18,6 @@ jobs:
         platform:
           - "OS=26.5,name=iPhone 17,platform=iOS Simulator"
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - name: Test for ${{ matrix.platform }}
         run: xcodebuild test -scheme "blue-triangle" -destination '${{ matrix.platform }}'

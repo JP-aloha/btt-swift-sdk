@@ -17,10 +17,10 @@ jobs:
     runs-on: macos-15
     steps:
     - name: Git Checkout main
-      uses: actions/checkout@v3
+      uses: actions/checkout@v7
 
     - name: Git Checkout gh-pages
-      uses: actions/checkout@v3
+      uses: actions/checkout@v7
       with:
         ref: ${{ env.GH-PAGES-BRANCH }}
         path: ${{ env.GH-PAGES-PATH }}
