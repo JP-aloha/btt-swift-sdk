@@ -22,9 +22,11 @@ Lint covers `Sources/` and `Tests/`. `Examples/` (demo apps, not shipped) is exc
 
 Other rules are style warnings: shown on the PR, don't fail it.
 
+Size rules (`function_body_length`, `line_length`, `file_length`, `type_body_length`, `nesting`, `large_tuple`, `function_parameter_count`) are turned off: they are not security checks.
+
 ## SwiftLint baseline
 
-`swiftlint-baseline.json` holds the violations that existed when scanning was added (2,773: 111 errors, 2,662 warnings). They are not reported; only new ones are. SwiftLint matches by file, rule and line text, so moving code doesn't re-report it, but editing a baselined line does — fix it when you touch it.
+`swiftlint-baseline.json` holds the violations that existed when scanning was added (2,697: 108 errors, 2,589 warnings). They are not reported; only new ones are. SwiftLint matches by file, rule and line text, so moving code doesn't re-report it, but editing a baselined line does — fix it when you touch it.
 
 ### Fixed instead of baselined
 
@@ -41,10 +43,8 @@ Other rules are style warnings: shown on the PR, don't fail it.
 | `force_try` | 1 | Tests only | Same. |
 | `empty_count` | 6 | Sources | Style/perf (`count == 0` vs `isEmpty`). No security impact. |
 | `shorthand_operator` | 3 | Sources | Style (`a = a + b`). No security impact. |
-| `file_length`, `type_body_length` | 1 each | `BlueTriangle.swift` | The static facade is large by design. Splitting it is a refactor, out of scope. |
 | `cyclomatic_complexity` | 1 | `Models/NativeAppProperties.swift` | Encoding switch; complex but not risky. Refactor separately. |
-| `function_parameter_count` | 1 | `MetricKitWatchDog+Upload.swift` | Internal upload helper. Refactor separately. |
-| Warnings (47 rules) | 2,662 | Sources, Tests | Style only (whitespace, colons, line length, ...). Fix opportunistically. |
+| Warnings (42 rules) | 2,589 | Sources, Tests | Style only (whitespace, colons, ...). Fix opportunistically. |
 
 ### Regenerating the baseline
 
