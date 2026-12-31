@@ -107,7 +107,7 @@ class SessionManager : SessionManagerProtocol{
         
         var hasExpired = sessionStore.isExpired()
         
-        if CommandLine.arguments.contains(Constants.NEW_SESSION_ON_LAUNCH_ARGUMENT) {
+        if CommandLine.arguments.contains(Constants.newSessionOnLaunchArgument) {
             
             if let currentSession = self.currentSession, !hasExpired{
                 return currentSession

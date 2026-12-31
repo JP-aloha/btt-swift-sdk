@@ -72,7 +72,7 @@ class BTTStoredConfigSyncer {
     private func syncNetworkSampleRate(from config: BTTRemoteConfig, defaultConfig: BTTRemoteConfig) {
         let sampleRate = config.networkSampleRateSDK ?? defaultConfig.networkSampleRateSDK
         
-        if CommandLine.arguments.contains(Constants.FULL_SAMPLE_RATE_ARGUMENT) {
+        if CommandLine.arguments.contains(Constants.fullSampleRateArgument) {
             BlueTriangle.updateNetworkSampleRate(1.0)
             return
         }

@@ -68,15 +68,15 @@ extension UIView {
     func bt_isOwnedByVC(_ topVC: UIViewController) -> Bool {
         var responder: UIResponder? = self
         while let next = responder {
-            if let vc = next as? UIViewController {
+            if let viewController = next as? UIViewController {
                 // Direct match
-                if vc === topVC { return true }
+                if viewController === topVC { return true }
                 // VC is child of topVC
-                if topVC.bt_containsVC(vc) { return true }
+                if topVC.bt_containsVC(viewController) { return true }
                 // VC is in same navigation stack as topVC
                 if let nav = topVC.navigationController,
-                   nav.viewControllers.contains(where: { $0 === vc }) { return true }
-                if let nav = vc.navigationController,
+                   nav.viewControllers.contains(where: { $0 === viewController }) { return true }
+                if let nav = viewController.navigationController,
                    nav.viewControllers.contains(where: { $0 === topVC }) { return true }
                 return false
             }
@@ -85,12 +85,12 @@ extension UIView {
         return true
     }
 
-    func bt_isDescendantOfViewController(_ vc: UIViewController) -> Bool {
-        if isDescendant(of: vc.view) { return true }
-        for child in vc.children {
+    func bt_isDescendantOfViewController(_ viewController: UIViewController) -> Bool {
+        if isDescendant(of: viewController.view) { return true }
+        for child in viewController.children {
             if bt_isDescendantOfViewController(child) { return true }
         }
-        if let presented = vc.presentedViewController {
+        if let presented = viewController.presentedViewController {
             if bt_isDescendantOfViewController(presented) { return true }
         }
         return false
@@ -133,7 +133,7 @@ extension UIView {
                 return view
             }
 
-            if let vc = view.bt_viewController(), vc.view === view {
+            if let viewController = view.bt_viewController(), viewController.view === view {
                 return nil
             }
 
@@ -194,7 +194,7 @@ extension UIView {
     func bt_viewController() -> UIViewController? {
         var responder: UIResponder? = self
         while let next = responder?.next {
-            if let vc = next as? UIViewController { return vc }
+            if let viewController = next as? UIViewController { return viewController }
             responder = next
         }
         return nil

@@ -87,7 +87,7 @@ class MainThreadTraceProvider{
                 module = url
             }else{ module = file}
             
-            if let dli_sname = info.dli_sname, let sname = String(validatingUTF8: dli_sname) {
+            if let symbolNamePointer = info.dli_sname, let sname = String(validatingUTF8: symbolNamePointer) {
                 
                 line =  Int(addrValue - UInt(bitPattern: info.dli_saddr))
                 

@@ -16,17 +16,17 @@ protocol BTTimerNetStateAccumulatorProtocol{
 
 class BTTimerNetStateAccumulator  : BTTimerNetStateAccumulatorProtocol {
     
-    let offline = NetworkStateStopWatch(type: .Offline)
-    let wifi = NetworkStateStopWatch(type: .Wifi)
-    let ethernet = NetworkStateStopWatch(type: .Ethernet)
-    let other = NetworkStateStopWatch(type: .Other)
+    let offline = NetworkStateStopWatch(type: .offline)
+    let wifi = NetworkStateStopWatch(type: .wifi)
+    let ethernet = NetworkStateStopWatch(type: .ethernet)
+    let other = NetworkStateStopWatch(type: .other)
     
     //celluler
-    let cellular5g = NetworkStateStopWatch(type: .Cellular(NetworkType._5G))
-    let cellular4g = NetworkStateStopWatch(type: .Cellular(NetworkType._4G))
-    let cellular3g = NetworkStateStopWatch(type: .Cellular(NetworkType._3G))
-    let cellular2g = NetworkStateStopWatch(type: .Cellular(NetworkType._2G))
-    let cellularUnknown = NetworkStateStopWatch(type: .Cellular(NetworkType._Unknown))
+    let cellular5g = NetworkStateStopWatch(type: .cellular(NetworkType.cellular5G))
+    let cellular4g = NetworkStateStopWatch(type: .cellular(NetworkType.cellular4G))
+    let cellular3g = NetworkStateStopWatch(type: .cellular(NetworkType.cellular3G))
+    let cellular2g = NetworkStateStopWatch(type: .cellular(NetworkType.cellular2G))
+    let cellularUnknown = NetworkStateStopWatch(type: .cellular(NetworkType.unknown))
     
     private var networkSource = Set<String>()
     private var currentNetwork : NetworkState?
@@ -102,25 +102,25 @@ class BTTimerNetStateAccumulator  : BTTimerNetStateAccumulatorProtocol {
         if maxNetUsed > 0{
             
             if maxNetUsed == wifi{
-                nstString = NetworkState.Wifi.description.lowercased()
+                nstString = NetworkState.wifi.description.lowercased()
             }else if maxNetUsed == totalCellulerUsed{
                 if maxCellulerUsedTechnology == cellular5G{
-                    nstString = NetworkState.Cellular(._5G).description.lowercased()
+                    nstString = NetworkState.cellular(.cellular5G).description.lowercased()
                 }else if maxCellulerUsedTechnology == cellular4G{
-                    nstString = NetworkState.Cellular(._4G).description.lowercased()
+                    nstString = NetworkState.cellular(.cellular4G).description.lowercased()
                 }else if maxCellulerUsedTechnology == cellular3G{
-                    nstString = NetworkState.Cellular(._3G).description.lowercased()
+                    nstString = NetworkState.cellular(.cellular3G).description.lowercased()
                 }else if maxCellulerUsedTechnology == cellular2G{
-                    nstString = NetworkState.Cellular(._2G).description.lowercased()
+                    nstString = NetworkState.cellular(.cellular2G).description.lowercased()
                 }else{
-                    nstString = NetworkState.Cellular(._Unknown).description.lowercased()
+                    nstString = NetworkState.cellular(.unknown).description.lowercased()
                 }
             }else if maxNetUsed == ethernet{
-                nstString = NetworkState.Ethernet.description.lowercased()
+                nstString = NetworkState.ethernet.description.lowercased()
             }else if maxNetUsed == offline{
-                nstString = NetworkState.Offline.description.lowercased()
+                nstString = NetworkState.offline.description.lowercased()
             }else{
-                nstString = NetworkState.Other.description.lowercased()
+                nstString = NetworkState.other.description.lowercased()
             }
         }
                
@@ -133,26 +133,26 @@ class BTTimerNetStateAccumulator  : BTTimerNetStateAccumulatorProtocol {
         if let previousType = currentNetwork{
             
             switch previousType {
-            case .Wifi:
+            case .wifi:
                 wifi.stop()
-            case .Cellular(let type):
+            case .cellular(let type):
                 switch type {
-                case ._5G:
+                case .cellular5G:
                     cellular5g.stop()
-                case ._4G:
+                case .cellular4G:
                     cellular4g.stop()
-                case ._3G:
+                case .cellular3G:
                     cellular3g.stop()
-                case ._2G:
+                case .cellular2G:
                     cellular2g.stop()
-                case ._Unknown:
+                case .unknown:
                     cellularUnknown.stop()
                 }
-            case .Ethernet:
+            case .ethernet:
                 ethernet.stop()
-            case .Other:
+            case .other:
                 other.stop()
-            case .Offline:
+            case .offline:
                 offline.stop()
             }
         }
@@ -164,26 +164,26 @@ class BTTimerNetStateAccumulator  : BTTimerNetStateAccumulatorProtocol {
             
             // Save previous network data
             switch currentType {
-            case .Wifi:
+            case .wifi:
                 wifi.start()
-            case .Cellular(let type):
+            case .cellular(let type):
                 switch type {
-                case ._5G:
+                case .cellular5G:
                     cellular5g.start()
-                case ._4G:
+                case .cellular4G:
                     cellular4g.start()
-                case ._3G:
+                case .cellular3G:
                     cellular3g.start()
-                case ._2G:
+                case .cellular2G:
                     cellular2g.start()
-                case ._Unknown:
+                case .unknown:
                     cellularUnknown.start()
                 }
-            case .Ethernet:
+            case .ethernet:
                 ethernet.start()
-            case .Other:
+            case .other:
                 other.start()
-            case .Offline:
+            case .offline:
                 offline.start()
             }
         }

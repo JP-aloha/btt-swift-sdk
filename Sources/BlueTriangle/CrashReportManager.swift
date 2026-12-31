@@ -138,7 +138,7 @@ final class CrashReportManager: CrashReportManaging {
                 nativeApp.breadcrumbs = BlueTriangle.breadcrumbManager?.breadcrumbs()
                 nativeApp.stackTrace = stackTrace
                 nativeApp.eMeta = eMeta
-                let report = ErrorReport(nativeApp: nativeApp, eTp: BT_ErrorType.NativeAppCrash.rawValue, error: error, line: line, time: intervalProvider().milliseconds)
+                let report = ErrorReport(nativeApp: nativeApp, eTp: BTErrorType.nativeAppCrash.rawValue, error: error, line: line, time: intervalProvider().milliseconds)
                 let event = BTTEvents.nativeAppCrash
                 try upload(session:session , report: report, pageName: event.defaultPageName, segment: session.trafficSegmentName, pageType: session.pageType, event: event)
             }
@@ -163,7 +163,7 @@ final class CrashReportManager: CrashReportManaging {
                 nativeApp.eMeta = errorMetric.eMeta
                 let event = BTTEvents.nativeAppCrash
                 let error = NSError(domain: "", code: 0, userInfo: [NSLocalizedDescriptionKey: errorMetric.message])
-                let report = ErrorReport(nativeApp: nativeApp, eTp: BT_ErrorType.NativeAppCrash.rawValue, error: error , line: errorMetric.line, time: startTime.milliseconds, eCnt: errorMetric.eCount)
+                let report = ErrorReport(nativeApp: nativeApp, eTp: BTErrorType.nativeAppCrash.rawValue, error: error , line: errorMetric.line, time: startTime.milliseconds, eCnt: errorMetric.eCount)
                 let reportRequest = try makeErrorReportRequest(session: session,
                                                                report: report, pageName: pageName, segment: segment, pageType: pageType, event: event)
                 uploader.send(request: reportRequest)
@@ -181,7 +181,7 @@ private extension CrashReportManager {
         let pageType = !pageType.isEmpty ? pageType :  session.pageType
         let page = Page(pageName: pageName ?? event.defaultPageName, pageType: pageType)
         let timer = PageTimeInterval(startTime: report.time, interactiveTime: 0, pageTime: Constants.minPgTm)
-        var nativeProperty =  report.nativeApp.copy(.Regular)
+        var nativeProperty =  report.nativeApp.copy(.regular)
         nativeProperty.breadcrumbs = nil
         nativeProperty.eventId = event.id
         let customMetrics = session.customVarriables(logger: logger)

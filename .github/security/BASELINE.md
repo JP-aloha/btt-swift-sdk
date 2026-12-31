@@ -17,34 +17,42 @@ Lint covers `Sources/` and `Tests/`. `Examples/` (demo apps, not shipped) is exc
 |---|---|
 | `force_cast`, `force_try` | Crashes inside the host app |
 | `insecure_http_url` | `"http://` URLs in SDK code (unencrypted traffic) |
-| `no_print_in_sdk` | `print` / `debugPrint` / `NSLog` in SDK code (session IDs and screen names leaking to the host app's console) |
+| `no_print_in_sdk` | `print` / `debugPrint` / `NSLog` in SDK code (writes straight to the host app's console, bypassing the SDK's logging settings) |
 | `weak_hash` | MD5 / SHA-1 |
 
-Other rules are style warnings: shown on the PR, don't fail it.
+Other rules are style warnings: shown on the PR, don't fail it. `type_body_length` is turned off: the `BlueTriangle` facade is one large class by design, and class length is not a security check. `file_length` is off for `BlueTriangle.swift` only (`swiftlint:disable file_length` at the top), for the same reason; otherwise every line added to the facade would fail lint.
 
-Size rules (`function_body_length`, `line_length`, `file_length`, `type_body_length`, `nesting`, `large_tuple`, `function_parameter_count`) are turned off: they are not security checks.
+Naming rules for new code (minimum 3 characters, descriptive names) are in `AGENTS.md` at the repo root.
+
+### Supply chain
+
+- SwiftLint is downloaded at a pinned version and checked against its SHA-256 (`SWIFTLINT_SHA256`); the job stops if it doesn't match. When bumping `SWIFTLINT_VERSION`, take the new checksum from the release's `portable_swiftlint.zip` and regenerate the baseline.
+- Every external GitHub Action in every workflow is pinned to a full commit ID, not a tag, so a moved or hijacked tag can't change what runs. Dependabot (`.github/dependabot.yml`) opens weekly PRs to update them.
 
 ## SwiftLint baseline
 
-`swiftlint-baseline.json` holds the violations that existed when scanning was added (2,697: 108 errors, 2,589 warnings). They are not reported; only new ones are. SwiftLint matches by file, rule and line text, so moving code doesn't re-report it, but editing a baselined line does — fix it when you touch it.
+`swiftlint-baseline.json` holds the violations that existed when scanning was added (2,662: 31 errors, 2,631 warnings). They are not reported; only new ones are. SwiftLint matches by file, rule and line text, so moving code doesn't re-report it, but editing a baselined line does — fix it when you touch it.
 
 ### Fixed instead of baselined
 
 - `force_cast` in `Offline/PayloadCache.swift` (could crash the host app while reading the offline cache size).
-- 6 `print`/`NSLog` calls in SDK code (two printed the session ID to the host app's console).
+- 6 `print`/`NSLog` calls in SDK code. The two that print the session ID (`LaunchTimeReporter`, `AppInstallReporter`) are kept for debugging: they go through the SDK logger instead of `print`, inside `#if DEBUG`, so they appear in Debug builds only and are not compiled into release builds.
+- Short and non-Swift-style names renamed to descriptive lowerCamelCase names (`a`, `vc`, `ts`, `x`/`y`, `to`, `i`, `_5G`, `Wifi`, `sig_code`, `BT_ErrorType`, `LAUNCH_TIME_PAGE_GROUP`, …).
+- **What the server receives is unchanged.** Where the name was also the value sent, the old value is kept as the raw value or `CodingKey` (`case xPosition = "x"`, `case toVersion = "to"`, `case index = "i"`, `case nativeAppCrash = "NativeAppCrash"`, `case sigCode = "sig_code"`, …). Strings built from `description` (network type, app type) were not touched. Verified by encoding each payload before and after.
 
 ### Baselined, with reasons
 
 | Rule | Count | Where | Reason |
 |---|---:|---|---|
-| `identifier_name` | 84 | Sources, Tests | Style, not security. Many are **public API** (`NetworkType.Wifi`, `_5G`, `ScreenType.SwiftUI`, `BT_ErrorType` cases, `Constants.*`) or keys mirrored in the C/Obj-C crash payload (`sig_code`, `btt_session_id`, ...). Renaming breaks host apps, Obj-C/React Native callers and the crash payload format. The rest are short math names (`x`, `y`, `a`, `b`). |
+| `identifier_name` | 7 | Sources | **Public API only**: `ScreenType.SwiftUI`, `.Manual`, `.ReactNative`, `RunLoopEvent.TaskStart`, `.TaskFinish` and `_stdlib_demangleName` (public, named after the Swift runtime symbol). Renaming them breaks host apps and Obj-C/React Native callers. Every other name was renamed; see "Fixed" above. |
 | `type_name` | 1 | `Models/CrashReport.swift` (`BT_ErrorType`) | Same: public type used by the crash payload. |
 | `force_cast` | 12 | Tests only | Test code; a failed cast fails the test, never ships. |
 | `force_try` | 1 | Tests only | Same. |
 | `empty_count` | 6 | Sources | Style/perf (`count == 0` vs `isEmpty`). No security impact. |
 | `shorthand_operator` | 3 | Sources | Style (`a = a + b`). No security impact. |
 | `cyclomatic_complexity` | 1 | `Models/NativeAppProperties.swift` | Encoding switch; complex but not risky. Refactor separately. |
-| Warnings (42 rules) | 2,589 | Sources, Tests | Style only (whitespace, colons, ...). Fix opportunistically. |
+| `function_parameter_count` | 1 | `MetricKitWatchDog+Upload.swift` | Internal upload helper. Refactor separately. |
+| Warnings (46 rules) | 2,634 | Sources, Tests | Style only (whitespace, colons, line length, ...). Fix opportunistically. |
 
 ### Regenerating the baseline
 

@@ -70,12 +70,12 @@ enum BreadcrumbKeys: String, CodingKey, Codable {
     case statusCode
     case state
     case from
-    case to
+    case toVersion = "to" // Server key stays "to".
     case version
     case action
     case targetClass
     case targetId
-    case x
-    case y
+    case xPosition = "x" // Server key stays "x".
+    case yPosition = "y" // Server key stays "y".
 
 }

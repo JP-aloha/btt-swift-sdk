@@ -13,20 +13,20 @@ import SwiftUI
 enum BTEventEmitter {
 
     static func emitTracked(view: UIView, point: CGPoint, action: String) {
-        let (x, y) = normalize(point: point)
+        let (xPosition, yPosition) = normalize(point: point)
         BlueTriangle.collectBreadcrumb(
                 UserEvent(
                     targetClass: "",
                     targetId: action,
                     action: Constants.tapAction,
-                    x: x,
-                    y: y
+                    xPosition: xPosition,
+                    yPosition: yPosition
                 )
             )
     }
 
     static func emit(view: UIView, point: CGPoint) {
-        let (x, y) = normalize(point: point)
+        let (xPosition, yPosition) = normalize(point: point)
         let identifier = extractIdentifier(from: view)
         let targetId = "\(Constants.tapAction):\(identifier)"
         
@@ -35,16 +35,14 @@ enum BTEventEmitter {
                    targetClass: String(describing: type(of: view)),
                    targetId: targetId,
                    action: Constants.tapAction,
-                   x: x,
-                   y: y
+                   xPosition: xPosition,
+                   yPosition: yPosition
                )
            )
     }
     
     static func normalize(point: CGPoint) -> (Float, Float) {
-        let x = Float(point.x)
-        let y = Float(point.y)
-        return (x, y)
+        return (Float(point.x), Float(point.y))
     }
 
     static func extractIdentifier(from view: UIView) -> String {
@@ -52,10 +50,10 @@ enum BTEventEmitter {
         if let label = view.accessibilityLabel, !label.isEmpty { return label }
 
         var current = view.superview
-        while let v = current {
-            if let id = v.accessibilityIdentifier, !id.isEmpty { return id }
-            if let label = v.accessibilityLabel, !label.isEmpty { return label }
-            current = v.superview
+        while let ancestor = current {
+            if let id = ancestor.accessibilityIdentifier, !id.isEmpty { return id }
+            if let label = ancestor.accessibilityLabel, !label.isEmpty { return label }
+            current = ancestor.superview
         }
 
         if let btn = view as? UIButton, let title = btn.currentTitle { return title }

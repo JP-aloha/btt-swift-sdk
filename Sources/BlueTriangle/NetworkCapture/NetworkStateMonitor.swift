@@ -10,23 +10,23 @@ import Foundation
 import Combine
 
 indirect enum NetworkState : CustomStringConvertible, Equatable{
-    case Wifi
-    case Cellular(NetworkType)
-    case Ethernet
-    case Other
-    case Offline
+    case wifi
+    case cellular(NetworkType)
+    case ethernet
+    case other
+    case offline
     
     var description: String {
         switch self {
-        case .Wifi:
+        case .wifi:
             return "WiFi"
-        case .Cellular(let type):
+        case .cellular(let type):
             return type.description
-        case .Ethernet:
+        case .ethernet:
             return "Ethernet"
-        case .Other:
+        case .other:
             return "Other"
-        case .Offline:
+        case .offline:
             return "Offline"
         }
     }
@@ -81,7 +81,7 @@ class NetworkStateMonitor : NetworkStateMonitorProtocol{
     
     private func updateNetworkState(_ state : NetworkState){
         switch state {
-        case .Cellular(_):
+        case .cellular(_):
             let technology = telephony.getNetworkTechnology()
             self.networkSource.send(technology)
          default:
@@ -94,20 +94,20 @@ class NetworkStateMonitor : NetworkStateMonitorProtocol{
     private func extractState(path: NWPath) -> NetworkState{
         
         if path.status != .satisfied{
-            return  .Offline
+            return  .offline
         }
         else if path.usesInterfaceType(.cellular) {
             let networkType = telephony.getNetworkType()
-            return  .Cellular(networkType)
+            return  .cellular(networkType)
         }
         else if path.usesInterfaceType(.wifi) {
-            return  .Wifi
+            return  .wifi
         }
         else if path.usesInterfaceType(.wiredEthernet) {
-            return  .Ethernet
+            return  .ethernet
         }
         else{
-            return  .Other
+            return  .other
         }
     }
     
@@ -116,8 +116,8 @@ class NetworkStateMonitor : NetworkStateMonitorProtocol{
             if let self = self{
                 if let networkState = self.lastNetworkState {
                     switch networkState {
-                    case .Cellular(_):
-                        let networkState = NetworkState.Cellular(telephony.getNetworkType())
+                    case .cellular(_):
+                        let networkState = NetworkState.cellular(telephony.getNetworkType())
                         if networkState !=  self.state.value{
                             self.updateNetworkState(networkState)
                         }

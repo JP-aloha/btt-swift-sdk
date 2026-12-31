@@ -174,7 +174,7 @@ final public class BlueTriangleConfiguration: NSObject {
 
     var capturedRequestCollectorConfiguration: CapturedRequestCollector.Configuration = .live
     
-    var capturedGroupRequestCollectorConfiguration: CapturedGroupRequestCollector.Configuration = .live
+    var groupRequestCollectorConfiguration: CapturedGroupRequestCollector.Configuration = .live
     
     var performanceMonitorBuilder: PerformanceMonitorBuilder = .live
 

@@ -9,10 +9,10 @@
 import Foundation
 
 class ANRWatchDog{
-    static let DEFAULT_ERROR_INTERVAL_SEC: TimeInterval = 5
-    static let MIN_ERROR_INTERVAL_SEC: TimeInterval = 3
-    static let MAX_ERROR_INTERVAL_SEC: TimeInterval = 100  
-    private var _errorTriggerInterval = ANRWatchDog.DEFAULT_ERROR_INTERVAL_SEC
+    static let defaultErrorIntervalSeconds: TimeInterval = 5
+    static let minErrorIntervalSeconds: TimeInterval = 3
+    static let maxErrorIntervalSeconds: TimeInterval = 100  
+    private var _errorTriggerInterval = ANRWatchDog.defaultErrorIntervalSeconds
     var enableStackTrace: Bool = false
 
     var errorTriggerInterval: TimeInterval {
@@ -22,10 +22,10 @@ class ANRWatchDog{
         }
         
         set{
-            if newValue >= ANRWatchDog.MIN_ERROR_INTERVAL_SEC && newValue <= ANRWatchDog.MAX_ERROR_INTERVAL_SEC{
+            if newValue >= ANRWatchDog.minErrorIntervalSeconds && newValue <= ANRWatchDog.maxErrorIntervalSeconds{
                 _errorTriggerInterval = errorTriggerInterval
             }else{
-                logger.error("ANR Watch Dog: Skipping error interval value \(newValue). not in allowed range \(ANRWatchDog.MIN_ERROR_INTERVAL_SEC) to \(ANRWatchDog.MAX_ERROR_INTERVAL_SEC) Sec.")
+                logger.error("ANR Watch Dog: Skipping error interval value \(newValue). not in allowed range \(ANRWatchDog.minErrorIntervalSeconds) to \(ANRWatchDog.maxErrorIntervalSeconds) Sec.")
             }
         }
     }

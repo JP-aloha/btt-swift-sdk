@@ -34,7 +34,7 @@ extension CrashReport {
         self.pageType = pageType
         self.report = ErrorReport(eCnt: 1,
                                   nativeApp: nativeApp,
-                                  eTp: BT_ErrorType.NativeAppCrash.rawValue, message: exception.bttCrashReportMessage,
+                                  eTp: BTErrorType.nativeAppCrash.rawValue, message: exception.bttCrashReportMessage,
                                   line: 1,
                                   column: 1,
                                   time: intervalProvider.milliseconds)
@@ -55,7 +55,7 @@ extension CrashReport {
         self.segment = segment
         self.pageType = pageType
         self.report = ErrorReport(eCnt: 1, nativeApp: nativeApp,
-                                  eTp: BT_ErrorType.NativeAppCrash.rawValue, message: message.bttReportMessage,
+                                  eTp: BTErrorType.nativeAppCrash.rawValue, message: message.bttReportMessage,
                                   line: 1,
                                   column: 1,
                                   time: intervalProvider.milliseconds)
@@ -63,7 +63,7 @@ extension CrashReport {
     
     // For message
     init(
-        errorType : BT_ErrorType,
+        errorType : BTErrorType,
         sessionID: Identifier,
         message: String,
         pageName:String?,
@@ -101,7 +101,7 @@ extension CrashReport {
         self.pageType = pageType
         self.report = ErrorReport(eCnt: eCount,
                                   nativeApp: nativeApp,
-                                  eTp: BT_ErrorType.ANRWarning.rawValue, message: ANRmessage,
+                                  eTp: BTErrorType.anrWarning.rawValue, message: ANRmessage,
                                   line: 1,
                                   column: 1,
                                   time: intervalProvider.milliseconds)
@@ -126,7 +126,7 @@ extension CrashReport {
         self.pageType = pageType
         self.report = ErrorReport(eCnt: eCount,
                                   nativeApp: nativeApp,
-                                  eTp: BT_ErrorType.MemoryWarning.rawValue,
+                                  eTp: BTErrorType.memoryWarning.rawValue,
                                   message: memoryWarningMessage,
                                   line: 1,
                                   column: 1,
@@ -157,7 +157,7 @@ extension CrashReport {
         self.pageType = pageType
         self.report = ErrorReport(eCnt: eCount,
                                   nativeApp: nativeApp,
-                                  eTp: BT_ErrorType.ForceRestart.rawValue,
+                                  eTp: BTErrorType.forceRestart.rawValue,
                                   message: forceRestartMessage,
                                   line: 1,
                                   column: 1,
@@ -183,7 +183,7 @@ extension CrashReport {
         self.pageType = pageType
         self.report = ErrorReport(eCnt: eCount,
                                   nativeApp: nativeApp,
-                                  eTp: BT_ErrorType.NetworkError.rawValue,
+                                  eTp: BTErrorType.networkError.rawValue,
                                   message: networkErrorMessage,
                                   line: 1,
                                   column: 1,
@@ -191,21 +191,22 @@ extension CrashReport {
     }
 }
 
-enum BT_ErrorType : String{
-    case NativeAppCrash
-    case ANRWarning
-    case MemoryWarning
-    case ForceRestart
-    case ExcessCPUUsage
-    case HeavyDiskWrite
-    case SlowLaunch
-    case NetworkError
+// Raw values are the error types the server receives - do not change them.
+enum BTErrorType: String {
+    case nativeAppCrash = "NativeAppCrash"
+    case anrWarning = "ANRWarning"
+    case memoryWarning = "MemoryWarning"
+    case forceRestart = "ForceRestart"
+    case excessCPUUsage = "ExcessCPUUsage"
+    case heavyDiskWrite = "HeavyDiskWrite"
+    case slowLaunch = "SlowLaunch"
+    case networkError = "NetworkError"
 }
 
 //MetricKit diagnostics
 extension CrashReport {
     init(
-        errorType: BT_ErrorType,
+        errorType: BTErrorType,
         sessionID: Identifier,
         message: String,
         eCount: Int = 1,

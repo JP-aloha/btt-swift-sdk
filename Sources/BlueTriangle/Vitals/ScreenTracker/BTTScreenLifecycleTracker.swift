@@ -89,8 +89,8 @@ public class BTTScreenLifecycleTracker : BTScreenLifecycleTracker{
             }
             else if (type == .load || type == .view){
                 SignalHandler.setCurrentPageName(pageName)
-                let traficSegment = BlueTriangle.trafficSegmentName == Constants.defaultTraficSegment ? Constants.SCREEN_TRACKING_TRAFFIC_SEGMENT : BlueTriangle.trafficSegmentName
-                let pageType = BlueTriangle.pageType == Constants.defaultPageType ? Constants.SCREEN_TRACKING_PAGE_TYPE : BlueTriangle.pageType
+                let traficSegment = BlueTriangle.trafficSegmentName == Constants.defaultTraficSegment ? Constants.screenTrackingTrafficSegment : BlueTriangle.trafficSegmentName
+                let pageType = BlueTriangle.pageType == Constants.defaultPageType ? Constants.screenTrackingPageType : BlueTriangle.pageType
                 SignalHandler.setTraficSegment(traficSegment)
                 SignalHandler.setPageType(pageType)
             }
@@ -190,8 +190,8 @@ class TimerMapActivity {
         self.screenType = screenType
         self.logger = logger
         
-        let trafficSegment = BlueTriangle.trafficSegmentName == Constants.defaultTraficSegment ? Constants.SCREEN_TRACKING_TRAFFIC_SEGMENT : BlueTriangle.trafficSegmentName
-        let pageType = BlueTriangle.pageType == Constants.defaultPageType ? Constants.SCREEN_TRACKING_PAGE_TYPE : BlueTriangle.pageType
+        let trafficSegment = BlueTriangle.trafficSegmentName == Constants.defaultTraficSegment ? Constants.screenTrackingTrafficSegment : BlueTriangle.trafficSegmentName
+        let pageType = BlueTriangle.pageType == Constants.defaultPageType ? Constants.screenTrackingPageType : BlueTriangle.pageType
         
         if BlueTriangle.configuration.enableGrouping {
             BlueTriangle.groupTimer.startGroupIfNeeded(pageTitle.isEmpty ? pageName : pageTitle)
@@ -351,7 +351,7 @@ class TimerMapActivity {
             return calculatedLoadTime
         }
         
-        let traficSegment = BlueTriangle.trafficSegmentName == Constants.defaultTraficSegment ? Constants.SCREEN_TRACKING_TRAFFIC_SEGMENT : BlueTriangle.trafficSegmentName
+        let traficSegment = BlueTriangle.trafficSegmentName == Constants.defaultTraficSegment ? Constants.screenTrackingTrafficSegment : BlueTriangle.trafficSegmentName
         timer.setTrafficSegment(traficSegment)
         timer.nativeAppProperties = NativeAppProperties(
             fullTime: disapearTime - loadTime,

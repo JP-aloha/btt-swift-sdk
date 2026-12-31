@@ -40,7 +40,7 @@ final class BTViewRegistry {
     func findAction(for point: CGPoint, in window: UIWindow) -> (UIView, String)? {
         lock.sync {
             entries.removeAll { $0.view == nil }
-            let topVC = UIApplication.shared.bt_visibleViewController
+            let topVC = UIApplication.shared.btVisibleViewController
             
             var best: (UIView, String, CGFloat)?
             for entry in entries {

@@ -114,15 +114,15 @@ enum Constants {
     static let loggingSubsystem = "com.bluetriangle.sdk"
     static let loggingCategory = "tracker"
     
-    static let LAUNCH_TIME_PAGE_GROUP = "LaunchTime"
-    static let LAUNCH_TIME_TRAFFIC_SEGMENT = "LaunchTime"
-    static let SCREEN_TRACKING_PAGE_TYPE = "ScreenTracker"
-    static let SCREEN_TRACKING_TRAFFIC_SEGMENT = "ScreenTracker"
+    static let launchTimePageGroup = "LaunchTime"
+    static let launchTimeTrafficSegment = "LaunchTime"
+    static let screenTrackingPageType = "ScreenTracker"
+    static let screenTrackingTrafficSegment = "ScreenTracker"
     
-    static let APP_INSTALL_PAGE_GROUP = "AppInstall"
-    static let APP_INSTALLTRAFFIC_SEGMENT = "AppInstall"
+    static let appInstallPageGroup = "AppInstall"
+    static let appInstallTrafficSegment = "AppInstall"
     
     //Dynamic Config
-    static let FULL_SAMPLE_RATE_ARGUMENT  = "-FullSampleRate"
-    static let NEW_SESSION_ON_LAUNCH_ARGUMENT  = "-NewSessionOnLaunch"
+    static let fullSampleRateArgument  = "-FullSampleRate"
+    static let newSessionOnLaunchArgument  = "-NewSessionOnLaunch"
 }

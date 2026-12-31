@@ -37,6 +37,17 @@ extension Notification.Name {
     }
 
     @available(watchOS 7.0, *)
+    static var willResignActive: Self {
+        #if os(iOS) || os(tvOS)
+        return UIApplication.willResignActiveNotification
+        #elseif os(watchOS)
+        return WKExtension.applicationWillResignActiveNotification
+        #elseif os(macOS)
+        return NSApplication.willResignActiveNotification
+        #endif
+    }
+
+    @available(watchOS 7.0, *)
     static var enteredBackground: Self {
         #if os(iOS) || os(tvOS)
         return UIApplication.didEnterBackgroundNotification

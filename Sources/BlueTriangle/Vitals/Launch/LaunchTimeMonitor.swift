@@ -22,8 +22,8 @@ import SwiftUI
 #endif
 
 enum LaunchEvent {
-    case Cold(Date, TimeInterval, Int32)
-    case Hot(Date, TimeInterval, Int32)
+    case cold(Date, TimeInterval, Int32)
+    case hot(Date, TimeInterval, Int32)
 }
 
 enum SystemEvent {
@@ -162,7 +162,7 @@ extension LaunchTimeMonitor {
     private func notifyHotLaunch(_ foregroundEvent: SystemEvent, _ activeTime: Date) {
         if case .didEnterForeground(let startTime) = foregroundEvent {
             let duration = activeTime.timeIntervalSince(startTime)
-            launchEventPublisher.send(.Hot(startTime, duration, 100))
+            launchEventPublisher.send(.hot(startTime, duration, 100))
             logger.info("Notify hot launch at \(startTime)")
         }
     }
@@ -177,10 +177,10 @@ extension LaunchTimeMonitor {
             // the launch is classified as a hot launch.
             if processAge > launchTimeThreshold {
                 let duration = activeTime.timeIntervalSince(startTime)
-                launchEventPublisher.send(.Hot(startTime, duration, 70))
+                launchEventPublisher.send(.hot(startTime, duration, 70))
             } else {
                 let duration = activeTime.timeIntervalSince(processStartTime)
-                launchEventPublisher.send(.Cold(processStartTime, duration, 100))
+                launchEventPublisher.send(.cold(processStartTime, duration, 100))
             }
             logger.info("Notify cold launch at \(startTime)")
         }
@@ -212,8 +212,8 @@ extension LaunchTimeMonitor {
         var size = MemoryLayout<kinfo_proc>.stride
         var mib : [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
         sysctl(&mib, u_int(mib.count), &kinfo, &size, nil, 0)
-        let start_time = kinfo.kp_proc.p_starttime
-        let processTime = Double(start_time.tv_sec) + Double(start_time.tv_usec) / 1e6
+        let startTimeval = kinfo.kp_proc.p_starttime
+        let processTime = Double(startTimeval.tv_sec) + Double(startTimeval.tv_usec) / 1e6
         return processTime
     }
 }

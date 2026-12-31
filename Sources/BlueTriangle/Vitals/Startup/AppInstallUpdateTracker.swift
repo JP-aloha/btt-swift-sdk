@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import UIKit
 
 public final class AppInstallUpdateTracker {
 
@@ -94,7 +93,7 @@ extension AppInstallUpdateTracker {
     private func trackUpdate(old: String, new: String) {
         oldVersion = old
         newVersion = new
-        if let old = oldVersion, let new = newVersion { BlueTriangle.collectBreadcrumb(AppUpdateEvent(from: old, to: new)) }
+        if let old = oldVersion, let new = newVersion { BlueTriangle.collectBreadcrumb(AppUpdateEvent(fromVersion: old, toVersion: new)) }
         logger.info("App Updated from \(old) → \(new) at \(self.getAppInstallTimeFromBundle()) - current - \(Date())")
     }
 

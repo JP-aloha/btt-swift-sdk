@@ -24,14 +24,14 @@ final class AppUpdateFeature: BreadcrumbFeatrure {
 
 struct AppUpdateEvent: BreadcrumbEvent {
     var timestamp: Millisecond = Date().timeIntervalSince1970.milliseconds
-    let from: String
-    let to: String
+    let fromVersion: String
+    let toVersion: String
     var type: BreadcrumbType { .appUpdate }
     
     var data: [BreadcrumbKeys : String] {
         [
-            .from: from,
-            .to: to
+            .from: fromVersion,
+            .toVersion: toVersion
         ]
     }
 }

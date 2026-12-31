@@ -29,14 +29,14 @@ extension UIViewController {
         return self
     }
 
-    func bt_containsVC(_ vc: UIViewController) -> Bool {
+    func bt_containsVC(_ viewController: UIViewController) -> Bool {
         for child in children {
-            if child === vc { return true }
-            if child.bt_containsVC(vc) { return true }
+            if child === viewController { return true }
+            if child.bt_containsVC(viewController) { return true }
         }
         if let presented = presentedViewController {
-            if presented === vc { return true }
-            if presented.bt_containsVC(vc) { return true }
+            if presented === viewController { return true }
+            if presented.bt_containsVC(viewController) { return true }
         }
         return false
     }

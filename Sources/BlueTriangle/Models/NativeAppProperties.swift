@@ -15,19 +15,20 @@ public enum ScreenType : String, Encodable, Decodable {
     case ReactNative
 }
 
+// Raw values are what the server receives - do not change them.
 enum GroupSource: String, Encodable, Decodable {
-    case NavigationTitle
-    case LastChildName
-    case Manual
+    case navigationTitle = "NavigationTitle"
+    case lastChildName = "LastChildName"
+    case manual = "Manual"
 }
 
 enum NativeAppType : CustomStringConvertible, Encodable, Decodable{
-    case Regular
+    case regular
     case NST
     
     internal var description: String {
         switch self {
-        case .Regular:
+        case .regular:
             return "regular"
         case .NST:
             return "nst"
@@ -65,7 +66,7 @@ struct NativeAppProperties: Equatable {
     var sdkVersion: String = Device.sdkVersion
     var sdkId: String = BlueTriangle.sdkId
     var appVersion: String = Device.appVersion
-    var type : String = NativeAppType.Regular.description
+    var type : String = NativeAppType.regular.description
     var netState: String = BlueTriangle.networkStateMonitor?.state.value?.description.lowercased() ?? ""
     var deviceModel : String = Device.model
     var netStateSource : String = BlueTriangle.networkStateMonitor?.networkSource.value?.description ?? ""

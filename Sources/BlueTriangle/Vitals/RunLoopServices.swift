@@ -19,7 +19,7 @@ public struct Observing{
 
 public protocol RunloopRegistrationService{
     func registerObserver(runloop : CFRunLoop, eventObserver : @escaping (RunLoopEvent)->Void) throws -> Observing
-    func unregisterObserver(o : Observing)
+    func unregisterObserver(o observing: Observing)
 }
 
 
@@ -36,7 +36,7 @@ public class CFRunloopRegistrationService : RunloopRegistrationService{
                                                             0,
                                                             { observer, activity in
             //NSLog("Runloop Activity \(activity)")
-            if let event = EventBuilder().setActivity(a: activity).build(){
+            if let event = EventBuilder().setActivity(activity).build() {
                 eventObserver(event)
             }
        })
@@ -53,9 +53,9 @@ public class CFRunloopRegistrationService : RunloopRegistrationService{
         throw NSError(domain: "BTT-MainThreadObserver", code: 1)
     }
     
-   public func unregisterObserver(o: Observing) {
-        CFRunLoopRemoveObserver(o.runloop,
-                                o.observer,
+   public func unregisterObserver(o observing: Observing) {
+        CFRunLoopRemoveObserver(observing.runloop,
+                                observing.observer,
                                 CFRunLoopMode.commonModes)
     }
     
@@ -67,8 +67,8 @@ class EventBuilder{
     private var activity : CFRunLoopActivity?
     private var date : Date?
     
-    func setActivity(a : CFRunLoopActivity) -> EventBuilder{
-        activity = a
+    func setActivity(_ newActivity: CFRunLoopActivity) -> EventBuilder {
+        activity = newActivity
         date = Date()
         
         return self

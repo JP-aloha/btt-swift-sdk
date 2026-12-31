@@ -31,7 +31,7 @@ final class BTTimerGroup {
     private var hasSubmitted = false
     private var hasForcedGroup = false
     private var groupName: String?
-    private var groupNameSource: GroupSource = .LastChildName
+    private var groupNameSource: GroupSource = .lastChildName
     private let lock = NSLock()
     private let onGroupCompleted: (BTTimerGroup) -> Void
     private var groupingCause: GroupingCause?
@@ -55,8 +55,8 @@ final class BTTimerGroup {
         self.groupingCause = cause
         self.causeInterval = causeInterval
         self.groupName = hasForcedGroup ? groupName : nil
-        let trafficSegment = BlueTriangle.trafficSegmentName == Constants.defaultTraficSegment ? Constants.SCREEN_TRACKING_TRAFFIC_SEGMENT : BlueTriangle.trafficSegmentName
-        let pageType = BlueTriangle.pageType == Constants.defaultPageType ? Constants.SCREEN_TRACKING_PAGE_TYPE : BlueTriangle.pageType
+        let trafficSegment = BlueTriangle.trafficSegmentName == Constants.defaultTraficSegment ? Constants.screenTrackingTrafficSegment : BlueTriangle.trafficSegmentName
+        let pageType = BlueTriangle.pageType == Constants.defaultPageType ? Constants.screenTrackingPageType : BlueTriangle.pageType
         self.groupTimer = BlueTriangle.startTimer(page: Page(pageName: groupName, pageType: pageType, trafficSegment: trafficSegment), isGroupedTimer: true)
 
         updatePageNameFromSnapshot()
@@ -226,11 +226,11 @@ final class BTTimerGroup {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
             self.idleTimer?.invalidate()
-            let t = Timer(timeInterval: self.groupingIdleTime, repeats: false) { [weak self] _ in
+            let newIdleTimer = Timer(timeInterval: self.groupingIdleTime, repeats: false) { [weak self] _ in
                 self?.closeGroup()
             }
-            self.idleTimer = t
-            RunLoop.main.add(t, forMode: .common)
+            self.idleTimer = newIdleTimer
+            RunLoop.main.add(newIdleTimer, forMode: .common)
         }
     }
 
@@ -257,11 +257,11 @@ final class BTTimerGroup {
             let newName: String
             if hasForcedGroup {
                 newName = groupTimer.getPageName()
-                groupNameSource = .Manual
+                groupNameSource = .manual
             } else if let customName = groupName {
                 newName = customName
                 groupTimer.setPageName(newName)
-                groupNameSource = .Manual
+                groupNameSource = .manual
             } else if orderedTimers.contains(where: { $0.nativeAppProperties.screenType == .SwiftUI }) {
                 // A SwiftUI screen sets a meaningful navigation title deliberately - any member's
                 // title wins over a plain page name, and among members with a title, the first one
@@ -270,11 +270,11 @@ final class BTTimerGroup {
                 if let titled = orderedTimers.first(where: { !$0.getPageTitle().isEmpty }) {
                     newName = titled.getPageTitle()
                     groupTimer.setPageName(newName)
-                    groupNameSource = .NavigationTitle
+                    groupNameSource = .navigationTitle
                 } else if let first = orderedTimers.first {
                     newName = first.getPageName()
                     groupTimer.setPageName(newName)
-                    groupNameSource = .LastChildName
+                    groupNameSource = .lastChildName
                 } else {
                     newName = groupTimer.getPageName()
                 }
@@ -285,11 +285,11 @@ final class BTTimerGroup {
                 let extracted = extractLastPageName(from: pairs)
                 newName = extracted.name
                 groupTimer.setPageName(newName)
-                groupNameSource = extracted.fromTitle ? .NavigationTitle : .LastChildName
+                groupNameSource = extracted.fromTitle ? .navigationTitle : .lastChildName
             } else {
                 newName = groupTimer.getPageName()
             }
-            let traficSegment = BlueTriangle.trafficSegmentName == Constants.defaultTraficSegment ? Constants.SCREEN_TRACKING_TRAFFIC_SEGMENT : BlueTriangle.trafficSegmentName
+            let traficSegment = BlueTriangle.trafficSegmentName == Constants.defaultTraficSegment ? Constants.screenTrackingTrafficSegment : BlueTriangle.trafficSegmentName
             groupTimer.setTrafficSegment(traficSegment)
             BlueTriangle.updateCaptureRequest(
                 pageName: newName,
@@ -329,9 +329,9 @@ final class BTTimerGroup {
 
         Task {
             await BlueTriangle.startGroupTimerRequest(page: Page(pageName: pageName, pageType: pageType, trafficSegment: trafficSegment), startTime: groupStart)
-            for t in uniqueTimers {
-                let count = freq[t.getPageName(), default: 1]
-                await self.submitSingleRequest(groupTimer: self.groupTimer, timer: t, page: t.getPageName(), group: pageName, screenCount: count)
+            for timer in uniqueTimers {
+                let count = freq[timer.getPageName(), default: 1]
+                await self.submitSingleRequest(groupTimer: self.groupTimer, timer: timer, page: timer.getPageName(), group: pageName, screenCount: count)
             }
             await BlueTriangle.uploadGroupedViewCollectedRequests()
         }
@@ -392,13 +392,13 @@ final class BTTimerGroup {
         var total: Millisecond = 0
         var (currentStart, currentEnd) = sorted[0]
 
-        for (s, e) in sorted.dropFirst() {
-            if s > currentEnd {
+        for (intervalStart, intervalEnd) in sorted.dropFirst() {
+            if intervalStart > currentEnd {
                 total += currentEnd - currentStart
-                currentStart = s
-                currentEnd = e
+                currentStart = intervalStart
+                currentEnd = intervalEnd
             } else {
-                if e > currentEnd { currentEnd = e }
+                if intervalEnd > currentEnd { currentEnd = intervalEnd }
             }
         }
         total += currentEnd - currentStart
@@ -421,21 +421,21 @@ final class BTTimerGroup {
         let groupNameSource: GroupSource
         let firstMemberPageName: String?
 
-        static func make(from g: BTTimerGroup) -> SubmissionSnapshot {
-            let timersArr = Array(g.timers)
-            let gt = g.groupTimer
+        static func make(from group: BTTimerGroup) -> SubmissionSnapshot {
+            let timersArr = Array(group.timers)
+            let groupTimer = group.groupTimer
             return .init(
                 timers: timersArr,
-                groupTimer: gt,
-                networkReport: gt.networkReport,
-                maxMainThreadTask: gt.performanceReport?.maxMainThreadTask.milliseconds ?? 0,
-                responsivenessReport: gt.responsivenessReport,
-                groupingCause: g.groupingCause,
-                causeInterval: g.causeInterval,
-                pageName: gt.getPageName(),
-                fullTime: g.timeInterval.milliseconds - gt.startTime.milliseconds,
-                groupNameSource: g.groupNameSource,
-                firstMemberPageName: g.orderedTimers.first?.getPageName()
+                groupTimer: groupTimer,
+                networkReport: groupTimer.networkReport,
+                maxMainThreadTask: groupTimer.performanceReport?.maxMainThreadTask.milliseconds ?? 0,
+                responsivenessReport: groupTimer.responsivenessReport,
+                groupingCause: group.groupingCause,
+                causeInterval: group.causeInterval,
+                pageName: groupTimer.getPageName(),
+                fullTime: group.timeInterval.milliseconds - groupTimer.startTime.milliseconds,
+                groupNameSource: group.groupNameSource,
+                firstMemberPageName: group.orderedTimers.first?.getPageName()
             )
         }
     }

@@ -11,23 +11,23 @@ import CoreTelephony
 import Foundation
 
 enum NetworkType: CustomStringConvertible {
-    case _5G
-    case _4G
-    case _3G
-    case _2G
-    case _Unknown
+    case cellular5G
+    case cellular4G
+    case cellular3G
+    case cellular2G
+    case unknown
     
     var description: String {
         switch self {
-        case ._5G:
+        case .cellular5G:
             return "cellular 5g"
-        case ._4G:
+        case .cellular4G:
             return "cellular 4g"
-        case ._3G:
+        case .cellular3G:
             return "cellular 3g"
-        case ._2G:
+        case .cellular2G:
             return "cellular 2g"
-        case ._Unknown:
+        case .unknown:
             return "cellular"
         }
     }
@@ -95,7 +95,7 @@ class NetworkTelephonyHandler : NetworkTelephonyProtocol {
     
     func getNetworkType() -> NetworkType {
         guard let technology = getNetworkTechnology() else {
-            return ._Unknown
+            return .unknown
         }
         
 #if os(iOS)
@@ -104,46 +104,46 @@ class NetworkTelephonyHandler : NetworkTelephonyProtocol {
             switch technology {
                 
             case CTRadioAccessTechnologyNRNSA, CTRadioAccessTechnologyNR:
-                return ._5G
+                return .cellular5G
             case CTRadioAccessTechnologyLTE:
-                return ._4G
+                return .cellular4G
             case CTRadioAccessTechnologyWCDMA,
                 CTRadioAccessTechnologyHSDPA,
             CTRadioAccessTechnologyHSUPA:
-                return ._3G
+                return .cellular3G
             case CTRadioAccessTechnologyEdge,
             CTRadioAccessTechnologyGPRS:
-                return ._2G
+                return .cellular2G
             case CTRadioAccessTechnologyCDMA1x,
                 CTRadioAccessTechnologyCDMAEVDORev0,
                 CTRadioAccessTechnologyCDMAEVDORevA,
             CTRadioAccessTechnologyCDMAEVDORevB:
-                return ._2G
+                return .cellular2G
             default:
-                return ._Unknown
+                return .unknown
             }
         }else{
             switch technology {
             case CTRadioAccessTechnologyLTE:
-                return ._4G
+                return .cellular4G
             case CTRadioAccessTechnologyWCDMA,
                 CTRadioAccessTechnologyHSDPA,
             CTRadioAccessTechnologyHSUPA:
-                return ._3G
+                return .cellular3G
             case CTRadioAccessTechnologyEdge,
             CTRadioAccessTechnologyGPRS:
-                return ._2G
+                return .cellular2G
             case CTRadioAccessTechnologyCDMA1x,
                 CTRadioAccessTechnologyCDMAEVDORev0,
                 CTRadioAccessTechnologyCDMAEVDORevA,
             CTRadioAccessTechnologyCDMAEVDORevB:
-                return ._2G
+                return .cellular2G
             default:
-                return ._Unknown
+                return .unknown
             }
         }
 #else
-        return ._Unknown
+        return .unknown
 #endif
     }
     

@@ -20,7 +20,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Git Checkout main
-        uses: actions/checkout@v3
+        uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3.7.0
         with:
           token: ${{ secrets.MIMIC_ACCESS_TOKEN }}
 
@@ -39,7 +39,7 @@ jobs:
 
       - name: Commit Changes
         id: commit
-        uses: stefanzweifel/git-auto-commit-action@v4
+        uses: stefanzweifel/git-auto-commit-action@3ea6ae190baf489ba007f7c92608f33ce20ef04a # v4.16.0
         with:
           commit_message: Bump version
           commit_user_email: mimic@bluetriangle.com
@@ -47,7 +47,7 @@ jobs:
 
 
       - name: Create Tag
-        uses: actions/github-script@v5
+        uses: actions/github-script@211cb3fefb35a799baa5156f9321bb774fe56294 # v5.2.0
         with:
           script: |
             github.rest.git.createRef({

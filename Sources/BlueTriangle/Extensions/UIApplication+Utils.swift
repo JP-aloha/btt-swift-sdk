@@ -30,26 +30,26 @@ extension UIApplication {
             return swizzled_sendAction(action, to: target, from: sender, for: event)
         }
         
-        var x: Float = 0
-        var y: Float = 0
+        var xPosition: Float = 0
+        var yPosition: Float = 0
         var timestamp: TimeInterval = Date().timeIntervalSince1970
         
         if let touch = event?.allTouches?.first,
-           let window = touch.window ?? UIApplication.shared.bt_keyWindow {
+           let window = touch.window ?? UIApplication.shared.btKeyWindow {
             let point = touch.location(in: window)
-            x = Float(point.x)
-            y = Float(point.y)
+            xPosition = Float(point.x)
+            yPosition = Float(point.y)
             timestamp = touch.timestamp
         }
         
-        if shouldTrackEvent(timestamp: timestamp, x: x, y: y) {
+        if shouldTrackEvent(timestamp: timestamp, xPosition: xPosition, yPosition: yPosition) {
             BlueTriangle.collectBreadcrumb(
                 UserEvent(
                     targetClass: className,
                     targetId: actionSelector + ":" + targetName,
                     action: Constants.tapAction,
-                    x: x,
-                    y: y
+                    xPosition: xPosition,
+                    yPosition: yPosition
                 )
             )
         }
@@ -65,14 +65,14 @@ extension UIApplication {
             .filter { $0.phase == .began || $0.phase == .ended}
             .forEach { touch in
                 BlueTriangle.groupTimer.setLastAction(Date())
-                guard let window = touch.window ?? UIApplication.shared.bt_keyWindow else { return }
+                guard let window = touch.window ?? UIApplication.shared.btKeyWindow else { return }
                 let point = touch.location(in: window)
-                let x = Float(point.x)
-                let y = Float(point.y)
+                let xPosition = Float(point.x)
+                let yPosition = Float(point.y)
                 let timestamp = touch.timestamp
                 
                 // Skip if duplicate by coordinate and timestamp
-                guard shouldTrackEvent(timestamp: timestamp, x: x, y: y) else { return }
+                guard shouldTrackEvent(timestamp: timestamp, xPosition: xPosition, yPosition: yPosition) else { return }
                 
                 guard let hitView = window.hitTest(point, with: event),
                       hitView != window else { return }
@@ -94,7 +94,7 @@ extension UIApplication {
                 }
 
                 // 2. VC hierarchy check for auto tracking
-                if let topVC = UIApplication.shared.bt_visibleViewController {
+                if let topVC = UIApplication.shared.btVisibleViewController {
                     guard hitView.bt_isDescendantOfViewController(topVC) else { return }
                 }
 
@@ -123,34 +123,34 @@ extension UIApplication {
 }
 
 extension UIApplication {
-    private static var lastTrackedEvent: (timestamp: TimeInterval, x: Float, y: Float)?
+    private static var lastTrackedEvent: (timestamp: TimeInterval, xPosition: Float, yPosition: Float)?
     private static let dedupThreshold: TimeInterval = 0.2 // 200ms threshold
     private static let coordinateThreshold: Float = 0.02 // 2% of screen
     
-    func shouldTrackEvent(timestamp: TimeInterval, x: Float, y: Float) -> Bool {
+    func shouldTrackEvent(timestamp: TimeInterval, xPosition: Float, yPosition: Float) -> Bool {
         // If no previous event, track it
         guard let last = UIApplication.lastTrackedEvent else {
-            UIApplication.lastTrackedEvent = (timestamp, x, y)
+            UIApplication.lastTrackedEvent = (timestamp, xPosition, yPosition)
             return true
         }
         
         // Check if within time threshold AND same coordinate
         let timeDiff = timestamp - last.timestamp
-        let xDiff = abs(last.x - x)
-        let yDiff = abs(last.y - y)
+        let xDiff = abs(last.xPosition - xPosition)
+        let yDiff = abs(last.yPosition - yPosition)
         
         let isDuplicate = timeDiff < UIApplication.dedupThreshold &&
                           xDiff < UIApplication.coordinateThreshold &&
                           yDiff < UIApplication.coordinateThreshold
         
         if !isDuplicate {
-            UIApplication.lastTrackedEvent = (timestamp, x, y)
+            UIApplication.lastTrackedEvent = (timestamp, xPosition, yPosition)
         }
         
         return !isDuplicate
     }
 
-    var bt_keyWindow: UIWindow? {
+    var btKeyWindow: UIWindow? {
         if #available(iOS 13.0, *) {
             return connectedScenes
                 .compactMap { $0 as? UIWindowScene }
@@ -160,8 +160,8 @@ extension UIApplication {
         return windows.first { $0.isKeyWindow }
     }
     
-    var bt_visibleViewController: UIViewController? {
-        guard let root = bt_keyWindow?.rootViewController else { return nil }
+    var btVisibleViewController: UIViewController? {
+        guard let root = btKeyWindow?.rootViewController else { return nil }
         return root.bt_topmostUserFacingViewController()
     }
 }

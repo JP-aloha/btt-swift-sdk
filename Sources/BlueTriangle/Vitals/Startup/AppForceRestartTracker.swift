@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import UIKit
 
 public final class AppForceRestartTracker {
 
@@ -41,9 +40,9 @@ extension AppForceRestartTracker {
         }
     }
 
-    private func reportForceKill( _ at: TimeInterval, _ activity: ActivityRecord) {
+    private func reportForceKill( _ relaunchInterval: TimeInterval, _ activity: ActivityRecord) {
         forceRestartReporter.reportForceRestartForPage(activity)
-        logger.info("Force kill detected on page '\(activity.pageName) - \(activity.trafficSegment) - \(activity.pageType)' (relaunch in \(at) sec)")
+        logger.info("Force kill detected on page '\(activity.pageName) - \(activity.trafficSegment) - \(activity.pageType)' (relaunch in \(relaunchInterval) sec)")
     }
 }
 
@@ -52,24 +51,27 @@ extension AppForceRestartTracker {
 extension AppForceRestartTracker {
 
     private func registerLifecycle() {
+        // Cross-platform names (NotificationName+Platform.swift), so this builds on iOS, tvOS, watchOS and macOS.
+        guard #available(watchOS 7.0, *) else { return }
+
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(appWillResignActive),
-            name: UIApplication.willResignActiveNotification,
+            name: .willResignActive,
             object: nil
         )
 
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(appDidEnterBackground),
-            name: UIApplication.didEnterBackgroundNotification,
+            name: .enteredBackground,
             object: nil
         )
 
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(appWillTerminate),
-            name: UIApplication.willTerminateNotification,
+            name: .willTerminate,
             object: nil
         )
     }

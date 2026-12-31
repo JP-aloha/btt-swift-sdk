@@ -11,15 +11,15 @@ import Foundation
 /// Hitch example screen's debug HUD (via `@testable import`), and by `ResponsivenessGradeTests`.
 enum ResponsivenessGradeCalculator {
    private static func severity(_ value: Float, good: Float, bad: Float, cap: Float) -> Float {
-       let s1 = 30 * (value / good).clamped(to: 0...1)
-       let s2 = 40 * ((value - good) / (bad - good)).clamped(to: 0...1)
-       let s3 = 30 * ((value - bad) / (cap - bad)).clamped(to: 0...1)
-       return s1 + s2 + s3
+       let lowBandScore = 30 * (value / good).clamped(to: 0...1)
+       let midBandScore = 40 * ((value - good) / (bad - good)).clamped(to: 0...1)
+       let highBandScore = 30 * ((value - bad) / (cap - bad)).clamped(to: 0...1)
+       return lowBandScore + midBandScore + highBandScore
    }
 
-   private static func combine(_ a: Float, _ b: Float) -> Float {
-       let worse = max(a, b)
-       let better = min(a, b)
+   private static func combine(_ firstScore: Float, _ secondScore: Float) -> Float {
+       let worse = max(firstScore, secondScore)
+       let better = min(firstScore, secondScore)
        let weight: Float = 1 - (better / 100)
        return (worse + weight * better * (worse / 100)).clamped(to: 0...100)
    }

@@ -13,7 +13,7 @@ final class BTTActivityStore {
     private let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
     private let prefix = "bttlt_"
     private let separator = "~"
-    private var pageName = Constants.APP_INSTALL_PAGE_GROUP
+    private var pageName = Constants.appInstallPageGroup
     private var trafficSegment = Constants.defaultTraficSegment
     private var pageType = Constants.defaultPageType
     /// The page's own nStart, as a raw `Millisecond` - kept as milliseconds end-to-end (captured,
@@ -44,8 +44,9 @@ final class BTTActivityStore {
     func save() {
         queue.sync {
             self.deleteExisting()
-            let ts = Int64(Date().timeIntervalSince1970 * 1000)
-            let filename = "\(self.prefix)\(ts)\(self.separator)\(self.pageName)\(self.separator)\(self.trafficSegment)\(self.separator)\(self.pageType)\(self.separator)\(self.pageStartTime)"
+            let timestampMillis = Int64(Date().timeIntervalSince1970 * 1000)
+            let fields = ["\(timestampMillis)", self.pageName, self.trafficSegment, self.pageType, "\(self.pageStartTime)"]
+            let filename = self.prefix + fields.joined(separator: self.separator)
             let url = self.dir.appendingPathComponent(filename)
             FileManager.default.createFile(atPath: url.path,contents: nil)
             BTLogger.live.debug("BTTActivityStore.save: pageName=\(self.pageName) nst=\(self.pageStartTime)")
@@ -61,12 +62,12 @@ final class BTTActivityStore {
             }
             let stripped = String(filename.dropFirst(self.prefix.count))
             let parts = stripped.components(separatedBy: self.separator)
-            guard parts.count >= 4, let ts = TimeInterval(parts[0]) else { return nil}
+            guard parts.count >= 4, let timestampMillis = TimeInterval(parts[0]) else { return nil}
             // Falls back to the save timestamp for a record written before `pageStartTime` was
             // tracked (older SDK version), rather than failing to parse the whole record.
-            let pageStartTime: Millisecond = parts.count >= 5 ? (Millisecond(parts[4]) ?? Millisecond(ts)) : Millisecond(ts)
+            let pageStartTime: Millisecond = parts.count >= 5 ? (Millisecond(parts[4]) ?? Millisecond(timestampMillis)) : Millisecond(timestampMillis)
             return ActivityRecord(
-                date: Date(timeIntervalSince1970: ts / 1000),
+                date: Date(timeIntervalSince1970: timestampMillis / 1000),
                 pageName: parts[1],
                 trafficSegment: parts[2],
                 pageType: parts[3],

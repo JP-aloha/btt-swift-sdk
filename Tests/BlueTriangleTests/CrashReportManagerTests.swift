@@ -29,8 +29,8 @@ final class CrashReportManagerTests: XCTestCase {
         cellular:  0,
         ethernet:  0,
         other:  0, 
-        netState: NetworkState.Other.description),
-        eTp: BT_ErrorType.NativeAppCrash.rawValue,
+        netState: NetworkState.other.description),
+        eTp: BTErrorType.nativeAppCrash.rawValue,
                                        message: "crash_message",
                                        line: 1, column: 2,
                                        time: 100)

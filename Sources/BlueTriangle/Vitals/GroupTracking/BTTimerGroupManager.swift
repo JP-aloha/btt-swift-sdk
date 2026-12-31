@@ -27,8 +27,8 @@ final class BTTimerGroupManager {
             }
         }
 
-        if let tg = target {
-            tg.add(timer)
+        if let targetGroup = target {
+            targetGroup.add(timer)
         } else {
             // Check if there's a closed but unsubmitted group
             let closedGroup: BTTimerGroup? = lock.sync {
@@ -71,7 +71,7 @@ final class BTTimerGroupManager {
                 }
                 
                 // Different timer - check for tap detection
-                if let lt = lastTimerTime, lt < lastActionTime {
+                if let timerTime = lastTimerTime, timerTime < lastActionTime {
                     // Tap detected with different timer - force start a new group
                     return (true, .tap, lastTimerTime, group)
                 }

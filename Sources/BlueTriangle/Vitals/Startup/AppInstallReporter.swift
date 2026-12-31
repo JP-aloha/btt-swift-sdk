@@ -36,8 +36,12 @@ extension AppInstallReporter {
                 guard let strongSelf = self, let session = strongSelf.session() else {
                     return
                 }
-                let groupName = Constants.APP_INSTALL_PAGE_GROUP
-                let trafficSegmentName = Constants.APP_INSTALLTRAFFIC_SEGMENT
+                #if DEBUG
+                // Debug builds only: never compiled into a release (production) build.
+                strongSelf.logger.info("Session uploadReports: \(session.sessionID)")
+                #endif
+                let groupName = Constants.appInstallPageGroup
+                let trafficSegmentName = Constants.appInstallTrafficSegment
                 let timeMS = Date().timeIntervalSince1970.milliseconds
                 let installMS = installTime.timeIntervalSince1970.milliseconds
                 let durationMS = Constants.minPgTm

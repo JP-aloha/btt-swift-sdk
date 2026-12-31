@@ -5,6 +5,10 @@
 //  Copyright © 2021 Blue Triangle. All rights reserved.
 //
 
+// The BlueTriangle facade is one large file by design (see type_body_length in .swiftlint.yml);
+// file_length is a size rule, not a security check, so it is off for this file only.
+// swiftlint:disable file_length
+
 import Foundation
 #if canImport(AppEventLogger)
 import AppEventLogger
@@ -274,7 +278,7 @@ final public class BlueTriangle: NSObject {
     
     internal static func makeCapturedGroupRequestCollector() -> CapturedGroupRequestCollecting? {
         if let _ = session(), shouldCaptureRequests, configuration.enableGrouping {
-            let groupCollector = configuration.capturedGroupRequestCollectorConfiguration.makeRequestCollector(
+            let groupCollector = configuration.groupRequestCollectorConfiguration.makeRequestCollector(
                 logger: logger,
                 networkCaptureConfiguration: .standard,
                 requestBuilder: CapturedRequestBuilder.makeBuilder {self.session()},
@@ -1955,9 +1959,11 @@ extension BlueTriangle {
     internal static func updateGroupingTapDetection(_ enabled : Bool) {
         configuration.enableGroupingTapDetection = enabled
         breadcrumbManager?.updateBreadcrumbFeatures()
+        #if os(iOS)
         if enabled {
             UIApplication.setUpActionSwizzling()
         }
+        #endif
     }
     
     internal static func updateCheckoutTracking(_ enabled: Bool) {

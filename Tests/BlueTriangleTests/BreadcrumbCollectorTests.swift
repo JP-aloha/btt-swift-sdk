@@ -233,7 +233,7 @@ final class BreadcrumbCollectorTests: XCTestCase {
             switch index % 4 {
             case 0: collector.collect(request(index, urlLength: 300))
             case 1: collector.collect(UILifecycleEvent(timestamp: Millisecond(index), event: "onAppear", className: "Screen\(index % 3)"))
-            case 2: collector.collect(UserEvent(targetClass: "UIButton", targetId: "button\(index % 5)", action: "tap", x: 0.5, y: 0.5))
+            case 2: collector.collect(UserEvent(targetClass: "UIButton", targetId: "button\(index % 5)", action: "tap", xPosition: 0.5, yPosition: 0.5))
             default: collector.collect(AppLifecycleEvent(event: Constants.Breadcrums.AppLifeCycle.didBecomeActive))
             }
             if index % 100 == 0 {

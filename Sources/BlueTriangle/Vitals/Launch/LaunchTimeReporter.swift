@@ -39,10 +39,10 @@ class LaunchTimeReporter : ObservableObject {
             .sink { event in
                 if let event = event{
                     switch event {
-                    case .Cold(let date, let duration, let rate):
+                    case .cold(let date, let duration, let rate):
                         self.logger.info("Received cold launch at \(date)")
                         self.uploadReports(BTTEvents.coldLaunch, date, duration, rate)
-                    case .Hot(let date, let duration, let rate):
+                    case .hot(let date, let duration, let rate):
                         self.logger.info("Received hot launch at \(date)")
                         self.uploadReports(BTTEvents.hotLaunch, date, duration, rate)
                     }
@@ -64,8 +64,12 @@ class LaunchTimeReporter : ObservableObject {
                 guard let strongSelf = self, let session = strongSelf.session() else {
                     return
                 }
-                let groupName = Constants.LAUNCH_TIME_PAGE_GROUP
-                let trafficSegmentName = Constants.LAUNCH_TIME_TRAFFIC_SEGMENT
+                #if DEBUG
+                // Debug builds only: never compiled into a release (production) build.
+                strongSelf.logger.info("Session uploadReports: \(session.sessionID)")
+                #endif
+                let groupName = Constants.launchTimePageGroup
+                let trafficSegmentName = Constants.launchTimeTrafficSegment
                 let timeMS = time.timeIntervalSince1970.milliseconds
                 let durationMS = duration.milliseconds
                 

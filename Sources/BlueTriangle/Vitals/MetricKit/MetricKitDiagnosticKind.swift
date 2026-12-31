@@ -12,13 +12,13 @@ enum MetricKitDiagnosticKind {
     case hang
     case slowLaunch
 
-    var errorType: BT_ErrorType {
+    var errorType: BTErrorType {
         switch self {
-        case .crash: return .NativeAppCrash
-        case .excessCPUUsage: return .ExcessCPUUsage
-        case .heavyDiskWrite: return .HeavyDiskWrite
-        case .hang: return .ANRWarning
-        case .slowLaunch: return .SlowLaunch
+        case .crash: return .nativeAppCrash
+        case .excessCPUUsage: return .excessCPUUsage
+        case .heavyDiskWrite: return .heavyDiskWrite
+        case .hang: return .anrWarning
+        case .slowLaunch: return .slowLaunch
         }
     }
 

@@ -46,7 +46,7 @@ struct ErrorReport: Codable {
 
 extension ErrorReport {
     init(
-        eTp: String = BT_ErrorType.NativeAppCrash.rawValue,
+        eTp: String = BTErrorType.nativeAppCrash.rawValue,
         error: Error,
         line: UInt,
         time: Millisecond,
@@ -62,7 +62,7 @@ extension ErrorReport {
     
     init(
         nativeApp : NativeAppProperties,
-        eTp: String = BT_ErrorType.NativeAppCrash.rawValue,
+        eTp: String = BTErrorType.nativeAppCrash.rawValue,
         error: Error,
         line: UInt,
         time: Millisecond,

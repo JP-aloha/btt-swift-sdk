@@ -28,8 +28,8 @@ struct UserEvent : BreadcrumbEvent {
     let targetClass: String
     let targetId: String
     let action: String
-    let x: Float
-    let y: Float
+    let xPosition: Float
+    let yPosition: Float
     var type: BreadcrumbType { .userEvent }
     
     var data: [BreadcrumbKeys : String] {
@@ -37,8 +37,8 @@ struct UserEvent : BreadcrumbEvent {
             .action: action,
             .targetClass: targetClass,
             .targetId: targetId,
-            .x : String(x),
-            .y : String(y)
+            .xPosition: String(xPosition),
+            .yPosition: String(yPosition)
         ]
     }
 }

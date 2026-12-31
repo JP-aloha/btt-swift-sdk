@@ -166,7 +166,7 @@ extension TimerRequest: Codable {
             try con.encode(nativeAppProperties, forKey: .nativeApp)
         }
         
-        try con.encode(1, forKey: .NativeAppFlag)
+        try con.encode(1, forKey: .nativeAppFlag)
         
         if isErrorTimer{
             try con.encode(1, forKey: .err)
@@ -395,7 +395,7 @@ extension TimerRequest: Codable {
         //ERR flag indicates that this request is Error or ANR
         case err = "ERR"
         //Naflg flag indicates that this request is coming from a Native APP
-        case NativeAppFlag = "NAflg"
+        case nativeAppFlag = "NAflg"
         
         case nativeApp = "NATIVEAPP"
     }

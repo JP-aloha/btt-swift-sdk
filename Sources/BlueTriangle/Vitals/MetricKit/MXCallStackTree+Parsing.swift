@@ -116,9 +116,16 @@ struct CrashStackTraceReport: Encodable {
     }
 
     struct Frame: Encodable {
-        let i: Int
+        let index: Int
         let bId: String?
         let fLine: String
+
+        // Server keys stay unchanged ("i", "bId", "fLine").
+        enum CodingKeys: String, CodingKey {
+            case index = "i"
+            case bId
+            case fLine
+        }
     }
 
     struct Thread: Encodable {
@@ -146,7 +153,7 @@ extension MXCallStackTreeJSON {
 
             let stack: [CrashStackTraceReport.Frame] = frames.enumerated().map { frameIndex, frame in
                 CrashStackTraceReport.Frame(
-                    i: frameIndex,
+                    index: frameIndex,
                     bId: frame.binaryUUID,
                     fLine: frame.formattedFrameLineWithoutIndex())
             }

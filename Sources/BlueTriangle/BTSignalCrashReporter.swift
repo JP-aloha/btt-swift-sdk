@@ -14,15 +14,28 @@ struct SignalCrash: Codable {
     var signal: String
     var signo: Int
     var errno: Int
-    var sig_code: Int
-    var exit_value: Int
-    var crash_time: UInt64
-    var app_version: String
-    var btt_session_id: String?
-    var btt_page_name: String?
-    var trafic_segment: String
-    var page_type: String
+    var sigCode: Int
+    var exitValue: Int
+    var crashTime: UInt64
+    var appVersion: String
+    var bttSessionId: String?
+    var bttPageName: String?
+    var trafficSegment: String
+    var pageType: String
     var breadcrumbs: String?
+
+    // JSON keys written by the signal handler (AppEventLogger/SignalHandler.m) - do not change.
+    enum CodingKeys: String, CodingKey {
+        case signal, signo, errno, breadcrumbs
+        case sigCode = "sig_code"
+        case exitValue = "exit_value"
+        case crashTime = "crash_time"
+        case appVersion = "app_version"
+        case bttSessionId = "btt_session_id"
+        case bttPageName = "btt_page_name"
+        case trafficSegment = "trafic_segment"
+        case pageType = "page_type"
+    }
 }
 
 class BTSignalCrashReporter {
@@ -49,19 +62,19 @@ class BTSignalCrashReporter {
     private func savePendingRecordsForStoredCrashes() {
         guard let crashes = try? getAllCrashes() else { return }
         for crash in crashes {
-            guard let sessionIdText = crash.btt_session_id, !sessionIdText.isEmpty, let sessionId = UInt64(sessionIdText) else {
+            guard let sessionIdText = crash.bttSessionId, !sessionIdText.isEmpty, let sessionId = UInt64(sessionIdText) else {
                 try? removeFile(crash)
                 continue
             }
-            let pageName = (crash.btt_page_name ?? "").isEmpty ? nil : crash.btt_page_name
-            let trafficSegment = crash.trafic_segment.isEmpty ? nil : crash.trafic_segment
-            let pageType = crash.page_type.isEmpty ? nil : crash.page_type
+            let pageName = (crash.bttPageName ?? "").isEmpty ? nil : crash.bttPageName
+            let trafficSegment = crash.trafficSegment.isEmpty ? nil : crash.trafficSegment
+            let pageType = crash.pageType.isEmpty ? nil : crash.pageType
             PendingCrashRecordStore.append(PendingCrashRecord(sessionID: sessionId,
                                                                pageName: pageName,
                                                                trafficSegment: trafficSegment,
                                                                pageType: pageType,
                                                                breadcrumbs: crash.breadcrumbs,
-                                                               crashTime: Millisecond(crash.crash_time) * 1000,
+                                                               crashTime: Millisecond(crash.crashTime) * 1000,
                                                                signal: crash.signo))
             try? removeFile(crash)
         }
@@ -127,7 +140,7 @@ extension BTSignalCrashReporter{
 
     private  func removeFile(_ crash : SignalCrash) throws{
         let url = URL(fileURLWithPath: self.directory)
-        let file = File.init(directory: url, name: "\(crash.crash_time).bttcrash")
+        let file = File.init(directory: url, name: "\(crash.crashTime).bttcrash")
         let persistence = Persistence.init(file: file)
         try persistence.clear()
     }

@@ -101,10 +101,13 @@ final public class PurchaseConfirmation: NSObject, @unchecked Sendable {
 // MARK: - Equatable
 public extension PurchaseConfirmation {
     static func == (lhs: PurchaseConfirmation, rhs: PurchaseConfirmation) -> Bool {
-          let a = lhs.snapshot()
-          let b = rhs.snapshot()
+          let lhsSnapshot = lhs.snapshot()
+          let rhsSnapshot = rhs.snapshot()
 
-          return a.cartValue == b.cartValue && (a.orderNumber == b.orderNumber || ( b.orderTime <= a.orderTime + TimeInterval.day && b.orderTime >= a.orderTime - TimeInterval.day))
+          let sameOrderNumber = lhsSnapshot.orderNumber == rhsSnapshot.orderNumber
+          let withinOneDay = rhsSnapshot.orderTime <= lhsSnapshot.orderTime + TimeInterval.day
+              && rhsSnapshot.orderTime >= lhsSnapshot.orderTime - TimeInterval.day
+          return lhsSnapshot.cartValue == rhsSnapshot.cartValue && (sameOrderNumber || withinOneDay)
       }
 }
 
